@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #0B1F3A;
+  --color-navy-mid: #102A56;
+  --color-corporate: #174A8B;
+  --color-electric: #2563EB;
+  --color-royal: #673AB7;
+  --color-sky-soft: #EAF3FF;
+  --color-surface: #F5F7FA;
+  --color-ink: #172033;
+  --color-ink-muted: #4A5568;
+  --color-line: #E2E8F0;
+
+  --font-en: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-ar: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-en);
+  background-color: #FFFFFF;
+  color: #172033;
+  overflow-x: clip;
+}
+
+html[lang="ar"] {
+  font-family: var(--font-ar);
+}
+
+html[lang="ar"] body {
+  line-height: 1.72;
+  letter-spacing: 0;
+}
+
+body {
+  overflow-x: clip;
+  margin: 0;
+}
+
+.heading-balance {
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Restrained fade/settle entrance */
+@keyframes etc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: etc-fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Respect reduced motion preferences globally */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-fade-up {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* High-visibility accessible focus rings */
+:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: 2px;
+}
+
+/* Smooth horizontal container rule */
+.hairline {
+  border-color: #E2E8F0;
+}

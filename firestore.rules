@@ -1,0 +1,434 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapOwner() {
+      return isVerified() && request.auth.token.email == 'ah7me3d2007@gmail.com';
+    }
+
+    function hasStaffProfile() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+
+    function staffRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isBootstrapOwner() || (hasStaffProfile() && staffRole() in ['owner', 'administrator']);
+    }
+
+    function isContentEditor() {
+      return isAdmin() || (hasStaffProfile() && staffRole() == 'content_editor');
+    }
+
+    function isRequestManager() {
+      return isAdmin() || (hasStaffProfile() && staffRole() == 'request_manager');
+    }
+
+    function isStaffViewer() {
+      return isContentEditor() || isRequestManager() || (hasStaffProfile() && staffRole() == 'viewer');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isBoundedStringArray(data, field, maxItems) {
+      return !(field in data) || (
+        data[field] is list
+        && data[field].size() <= maxItems
+        && (data[field].size() == 0 || data[field][0] is string)
+      );
+    }
+
+    function isValidEmail(val) {
+      return isValidString(val, 5, 254) && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidSlug(val) {
+      return isValidString(val, 1, 128) && val.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidEmail(data.email)
+        && isValidString(data.displayName, 1, 120)
+        && data.role in ['owner', 'administrator', 'content_editor', 'request_manager', 'viewer']
+        && data.active is bool
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidServiceItem(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'divisionId', 'sourceType', 'status', 'regulated',
+          'featured', 'displayOrder', 'titleEn', 'titleAr', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'divisionId', 'sourceType', 'status', 'regulated',
+          'featured', 'displayOrder', 'imageUrl', 'titleEn', 'titleAr',
+          'summaryEn', 'summaryAr', 'introEn', 'introAr',
+          'approachEn', 'approachAr', 'seoTitleEn', 'seoTitleAr',
+          'seoDescriptionEn', 'seoDescriptionAr',
+          'challengesEn', 'challengesAr', 'scopeEn', 'scopeAr',
+          'benefitsEn', 'benefitsAr', 'relatedServiceIds',
+          'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidSlug(data.slug)
+        && isValidString(data.divisionId, 1, 80)
+        && data.sourceType in ['documented', 'proposed']
+        && data.status in ['draft', 'pending_review', 'published', 'archived']
+        && data.regulated is bool
+        && data.featured is bool
+        && data.displayOrder is number
+        && data.displayOrder >= 0 && data.displayOrder <= 10000
+        && isOptionalString(data, 'imageUrl', 500)
+        && isValidString(data.titleEn, 1, 180)
+        && isValidString(data.titleAr, 1, 180)
+        && isOptionalString(data, 'summaryEn', 600)
+        && isOptionalString(data, 'summaryAr', 600)
+        && isOptionalString(data, 'introEn', 2000)
+        && isOptionalString(data, 'introAr', 2000)
+        && isOptionalString(data, 'approachEn', 2000)
+        && isOptionalString(data, 'approachAr', 2000)
+        && isOptionalString(data, 'seoTitleEn', 160)
+        && isOptionalString(data, 'seoTitleAr', 160)
+        && isOptionalString(data, 'seoDescriptionEn', 320)
+        && isOptionalString(data, 'seoDescriptionAr', 320)
+        && isBoundedStringArray(data, 'challengesEn', 15)
+        && isBoundedStringArray(data, 'challengesAr', 15)
+        && isBoundedStringArray(data, 'scopeEn', 25)
+        && isBoundedStringArray(data, 'scopeAr', 25)
+        && isBoundedStringArray(data, 'benefitsEn', 15)
+        && isBoundedStringArray(data, 'benefitsAr', 15)
+        && isBoundedStringArray(data, 'relatedServiceIds', 12)
+        && isOptionalString(data, 'updatedBy', 128)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidRfpRequest(data) {
+      return data.keys().hasAll([
+          'referenceId', 'idempotencyKey', 'status', 'firstName', 'lastName',
+          'businessEmail', 'country', 'companyName', 'existingClient',
+          'serviceId', 'serviceTitle', 'projectDescription',
+          'preferredContactMethod', 'privacyAccepted', 'locale',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'referenceId', 'idempotencyKey', 'status', 'firstName', 'lastName',
+          'businessEmail', 'phoneNumber', 'country', 'companyName', 'jobTitle',
+          'industry', 'existingClient', 'serviceId', 'serviceTitle',
+          'projectDescription', 'businessRequirements', 'preferredContactMethod',
+          'expectedTimeline', 'attachments', 'privacyAccepted', 'locale',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.referenceId, 4, 64)
+        && data.referenceId.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.idempotencyKey)
+        && data.status in ['new', 'in_review', 'proposal_sent', 'closed']
+        && isValidString(data.firstName, 1, 100)
+        && isValidString(data.lastName, 1, 100)
+        && isValidEmail(data.businessEmail)
+        && isOptionalString(data, 'phoneNumber', 40)
+        && isValidString(data.country, 1, 100)
+        && isValidString(data.companyName, 1, 180)
+        && isOptionalString(data, 'jobTitle', 120)
+        && isOptionalString(data, 'industry', 120)
+        && data.existingClient is bool
+        && isValidString(data.serviceId, 1, 128)
+        && isValidString(data.serviceTitle, 1, 200)
+        && isValidString(data.projectDescription, 10, 4000)
+        && isOptionalString(data, 'businessRequirements', 4000)
+        && data.preferredContactMethod in ['email', 'phone', 'meeting']
+        && isOptionalString(data, 'expectedTimeline', 120)
+        && (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 5))
+        && data.privacyAccepted == true
+        && data.locale in ['en', 'ar']
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll([
+          'referenceId', 'status', 'fullName', 'email', 'message',
+          'privacyAccepted', 'locale', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'referenceId', 'status', 'fullName', 'email', 'company',
+          'phone', 'serviceTopic', 'message', 'privacyAccepted', 'locale', 'createdAt'
+        ])
+        && isValidString(data.referenceId, 4, 64)
+        && data.referenceId.matches('^[A-Z0-9\\-]+$')
+        && data.status in ['new', 'responded', 'archived']
+        && isValidString(data.fullName, 1, 160)
+        && isValidEmail(data.email)
+        && isOptionalString(data, 'company', 180)
+        && isOptionalString(data, 'phone', 40)
+        && isOptionalString(data, 'serviceTopic', 180)
+        && isValidString(data.message, 10, 3000)
+        && data.privacyAccepted == true
+        && data.locale in ['en', 'ar']
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll(['slug', 'category', 'status', 'featured', 'titleEn', 'titleAr', 'updatedAt'])
+        && data.keys().hasOnly([
+          'slug', 'category', 'status', 'featured', 'titleEn', 'titleAr',
+          'excerptEn', 'excerptAr', 'bodyEn', 'bodyAr', 'authorName', 'publishedAt', 'updatedAt'
+        ])
+        && isValidSlug(data.slug)
+        && data.category in ['tax_updates', 'international_taxation', 'business_advisory', 'regulatory_developments', 'financial_insights']
+        && data.status in ['draft', 'published', 'archived']
+        && data.featured is bool
+        && isValidString(data.titleEn, 1, 200)
+        && isValidString(data.titleAr, 1, 200)
+        && isOptionalString(data, 'excerptEn', 500)
+        && isOptionalString(data, 'excerptAr', 500)
+        && isOptionalString(data, 'bodyEn', 20000)
+        && isOptionalString(data, 'bodyAr', 20000)
+        && isOptionalString(data, 'authorName', 120)
+        && isOptionalString(data, 'publishedAt', 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidJobOpening(data) {
+      return data.keys().hasAll(['status', 'titleEn', 'titleAr', 'employmentType', 'updatedAt'])
+        && data.keys().hasOnly([
+          'status', 'titleEn', 'titleAr', 'departmentEn', 'departmentAr',
+          'locationEn', 'locationAr', 'employmentType', 'descriptionEn', 'descriptionAr', 'updatedAt'
+        ])
+        && data.status in ['draft', 'published', 'closed']
+        && isValidString(data.titleEn, 1, 160)
+        && isValidString(data.titleAr, 1, 160)
+        && isOptionalString(data, 'departmentEn', 120)
+        && isOptionalString(data, 'departmentAr', 120)
+        && isOptionalString(data, 'locationEn', 120)
+        && isOptionalString(data, 'locationAr', 120)
+        && data.employmentType in ['full_time', 'part_time', 'contract', 'internship']
+        && isOptionalString(data, 'descriptionEn', 6000)
+        && isOptionalString(data, 'descriptionAr', 6000)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidJobApplication(data) {
+      return data.keys().hasAll(['openingId', 'openingTitle', 'fullName', 'email', 'privacyAccepted', 'createdAt'])
+        && data.keys().hasOnly([
+          'openingId', 'openingTitle', 'fullName', 'email', 'phone', 'coverNote', 'cvFileMeta', 'privacyAccepted', 'createdAt'
+        ])
+        && isValidId(data.openingId)
+        && isValidString(data.openingTitle, 1, 180)
+        && isValidString(data.fullName, 1, 160)
+        && isValidEmail(data.email)
+        && isOptionalString(data, 'phone', 40)
+        && isOptionalString(data, 'coverNote', 3000)
+        && isOptionalString(data, 'cvFileMeta', 400)
+        && data.privacyAccepted == true
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['brandName', 'legalName', 'officialEmail', 'updatedAt'])
+        && data.keys().hasOnly([
+          'brandName', 'establishedYear', 'legalName', 'legalNameAr',
+          'ownerNameEn', 'ownerNameAr', 'ownerTitleEn', 'ownerTitleAr',
+          'primaryPhone', 'secondaryPhone',
+          'officialEmail', 'secondaryEmail', 'officialWebsite',
+          'phone', 'officeAddressEn', 'officeAddressAr', 'logoUrl', 'linkedInUrl', 'updatedAt'
+        ])
+        && isValidString(data.brandName, 1, 100)
+        && isOptionalString(data, 'establishedYear', 10)
+        && isValidString(data.legalName, 1, 140)
+        && isOptionalString(data, 'legalNameAr', 140)
+        && isOptionalString(data, 'ownerNameEn', 120)
+        && isOptionalString(data, 'ownerNameAr', 120)
+        && isOptionalString(data, 'ownerTitleEn', 120)
+        && isOptionalString(data, 'ownerTitleAr', 120)
+        && isOptionalString(data, 'primaryPhone', 40)
+        && isOptionalString(data, 'secondaryPhone', 40)
+        && isValidEmail(data.officialEmail)
+        && (!('secondaryEmail' in data) || data.secondaryEmail == '' || isValidEmail(data.secondaryEmail))
+        && isOptionalString(data, 'officialWebsite', 254)
+        && isOptionalString(data, 'phone', 60)
+        && isOptionalString(data, 'officeAddressEn', 300)
+        && isOptionalString(data, 'officeAddressAr', 300)
+        && isOptionalString(data, 'logoUrl', 500)
+        && isOptionalString(data, 'linkedInUrl', 300)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.actorUid == request.auth.uid
+        && isValidEmail(data.actorEmail)
+        && isValidString(data.action, 1, 100)
+        && isValidString(data.targetType, 1, 80)
+        && isValidString(data.targetId, 1, 128)
+        && isValidString(data.summary, 1, 500)
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    // Users & RBAC profiles
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerified() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidUserProfile(incoming());
+      allow update: if isValidId(userId)
+        && isAdmin()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // Service catalog overrides and admin-created bilingual services
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().status == 'published' || isStaffViewer());
+      allow list: if resource.data.status == 'published' || isStaffViewer();
+      allow create: if isValidId(serviceId) && isContentEditor() && isValidServiceItem(incoming());
+      allow update: if isValidId(serviceId)
+        && isContentEditor()
+        && isValidServiceItem(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'divisionId', 'sourceType', 'status', 'regulated', 'featured',
+          'displayOrder', 'imageUrl', 'titleEn', 'titleAr', 'summaryEn', 'summaryAr',
+          'introEn', 'introAr', 'approachEn', 'approachAr', 'seoTitleEn', 'seoTitleAr',
+          'seoDescriptionEn', 'seoDescriptionAr', 'challengesEn', 'challengesAr',
+          'scopeEn', 'scopeAr', 'benefitsEn', 'benefitsAr', 'relatedServiceIds',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // Client RFP submissions — strict write-only for public, read/manage for authorized staff
+    match /rfp_requests/{requestId} {
+      allow get: if isValidId(requestId) && (isRequestManager() || isStaffViewer());
+      allow list: if isRequestManager() || isStaffViewer();
+      allow create: if isValidId(requestId)
+        && isValidRfpRequest(incoming())
+        && incoming().status == 'new';
+      allow update: if isValidId(requestId)
+        && isRequestManager()
+        && isValidRfpRequest(incoming())
+        && incoming().referenceId == existing().referenceId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // General contact messages — strict write-only for public, read/manage for authorized staff
+    match /contact_messages/{messageId} {
+      allow get: if isValidId(messageId) && (isRequestManager() || isStaffViewer());
+      allow list: if isRequestManager() || isStaffViewer();
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().status == 'new';
+      allow update: if isValidId(messageId)
+        && isRequestManager()
+        && isValidContactMessage(incoming())
+        && incoming().referenceId == existing().referenceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Insights & publications — public sees only published articles
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isStaffViewer());
+      allow list: if resource.data.status == 'published' || isStaffViewer();
+      allow create: if isValidId(articleId) && isContentEditor() && isValidArticle(incoming());
+      allow update: if isValidId(articleId)
+        && isContentEditor()
+        && isValidArticle(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'category', 'status', 'featured', 'titleEn', 'titleAr',
+          'excerptEn', 'excerptAr', 'bodyEn', 'bodyAr', 'authorName', 'publishedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // Career vacancies — public sees only published openings
+    match /job_openings/{openingId} {
+      allow get: if isValidId(openingId) && (existing().status == 'published' || isStaffViewer());
+      allow list: if resource.data.status == 'published' || isStaffViewer();
+      allow create: if isValidId(openingId) && isContentEditor() && isValidJobOpening(incoming());
+      allow update: if isValidId(openingId)
+        && isContentEditor()
+        && isValidJobOpening(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'titleEn', 'titleAr', 'departmentEn', 'departmentAr',
+          'locationEn', 'locationAr', 'employmentType', 'descriptionEn', 'descriptionAr', 'updatedAt'
+        ]);
+      allow delete: if isValidId(openingId) && isAdmin();
+    }
+
+    // Job applications — write-only for public, verified opening reference
+    match /job_applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(applicationId)
+        && isValidJobApplication(incoming())
+        && exists(/databases/$(database)/documents/job_openings/$(incoming().openingId))
+        && get(/databases/$(database)/documents/job_openings/$(incoming().openingId)).data.status == 'published';
+      allow delete: if isValidId(applicationId) && isAdmin();
+    }
+
+    // Site settings — public read, admin write
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'primary';
+      allow list: if false;
+      allow create, update: if isValidId(settingId)
+        && settingId == 'primary'
+        && isAdmin()
+        && isValidSiteSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Append-only audit logs
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isStaffViewer() && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ETC",
+  "description": "Bilingual Arabic/English enterprise accounting, audit, tax, social insurance, and financial advisory website and client engagement platform for ETC (Egyptian For Consultations).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

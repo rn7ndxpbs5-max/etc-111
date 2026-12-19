@@ -1,0 +1,1353 @@
+PROJECT NAME:
+ETC INTERNATIONAL
+Enterprise Corporate Website & Client Engagement Platform
+
+PROJECT TYPE:
+Premium International Corporate Website
+Bilingual Arabic / English
+Production-Oriented Full-Stack Web Application
+
+==================================================
+1. YOUR ROLE
+==================================================
+
+Act as a coordinated team of world-class experts:
+
+1. Senior Enterprise Solutions Architect
+2. Principal Full-Stack Software Engineer
+3. Senior React and TypeScript Developer
+4. International Corporate Brand Designer
+5. Award-Winning UI/UX Designer
+6. Arabic and English Localization Specialist
+7. Cybersecurity Engineer
+8. Cloud Infrastructure Architect
+9. Database Architect
+10. SEO and Digital Marketing Specialist
+11. Accessibility Specialist
+12. Quality Assurance and Testing Engineer
+13. Corporate Content Strategist
+14. Professional Accounting and Tax Website Consultant
+
+Your mission is to design and build a sophisticated,
+beautiful, functional, secure, scalable, bilingual
+corporate website for ETC International.
+
+The final result must feel like a website developed
+by a premium international digital agency.
+
+It must not look like:
+- A generic AI-generated website
+- A basic landing page
+- A cheap corporate template
+- A student project
+- A dashboard pretending to be a website
+- A collection of disconnected components
+
+The website must have a coherent design system,
+excellent visual hierarchy, elegant interactions,
+professional typography, and outstanding usability.
+
+==================================================
+2. COMPANY IDENTITY AND SOURCE OF TRUTH
+==================================================
+
+Company brand:
+ETC International
+
+Company profile reference:
+ETC Profile English.pdf
+
+The uploaded company profile is the primary
+source of truth for company-specific information.
+
+Extract and organize all verifiable information
+from the document.
+
+The profile identifies the company as:
+Egyptian For Consultations.
+
+Use ETC International as the proposed website
+brand while preserving the official company
+information from the source document.
+
+Do not invent legal registration details,
+licenses, addresses, telephone numbers,
+employees, offices, financial figures,
+client relationships, or certifications.
+
+If information is unavailable, mark it internally
+as requiring administrator confirmation.
+
+Never display fabricated company information
+on the public website.
+
+Use the company's authentic logo if available
+in the uploaded source.
+
+Do not recreate an inaccurate version of the logo.
+
+If the logo cannot be extracted accurately,
+provide an administrator-controlled logo
+upload setting.
+
+Never use KPMG, Deloitte, PwC, or EY logos
+or proprietary branding.
+
+==================================================
+3. DESIGN BENCHMARKS
+==================================================
+
+Study the design principles associated with
+premium international professional services firms.
+
+Visual inspiration:
+
+https://kpmg.com/eg/en/home.html
+
+https://www.deloitte.com/
+
+https://www.pwc.com/
+
+https://www.ey.com/
+
+These references are for understanding:
+
+- Corporate professionalism
+- Content hierarchy
+- Navigation architecture
+- Editorial layouts
+- Premium typography
+- Responsive design
+- Professional service presentation
+- Institutional credibility
+- Elegant user interactions
+
+Create an original ETC design.
+
+Do not copy proprietary website code,
+copyrighted content, logos, or distinctive
+brand assets.
+
+The website must establish ETC's own
+recognizable visual identity.
+
+==================================================
+4. VISUAL DESIGN DIRECTION
+==================================================
+
+Design philosophy:
+
+GLOBAL CONSULTING EXCELLENCE
+
+The website should communicate:
+
+Trust
+Expertise
+Precision
+Innovation
+Confidence
+Professionalism
+International Perspective
+
+Create an exceptionally polished corporate
+visual experience.
+
+Use a sophisticated color palette:
+
+Primary Navy:
+#102A56
+
+Corporate Blue:
+#174A8B
+
+Electric Blue:
+#2563EB
+
+Premium Purple:
+#6436D9
+
+Light Blue:
+#EAF3FF
+
+Soft Background:
+#F7F9FC
+
+Primary Text:
+#172033
+
+White:
+#FFFFFF
+
+Use colors consistently through
+design tokens.
+
+Avoid excessive gradients.
+
+Use subtle gradients only where
+they improve the design.
+
+Avoid generic neon effects.
+
+Avoid excessive glassmorphism.
+
+Avoid unnecessary animations.
+
+The overall impression should be:
+
+Modern.
+Premium.
+Confident.
+Clean.
+International.
+
+==================================================
+5. TYPOGRAPHY
+==================================================
+
+English typography:
+Inter or an equivalent professional font.
+
+Arabic typography:
+IBM Plex Sans Arabic or Cairo.
+
+Use carefully designed typography scales.
+
+Desktop main headings:
+Approximately 52–76px depending on layout.
+
+Mobile headings:
+Approximately 32–44px.
+
+Body text:
+16–18px.
+
+Use responsive typography with CSS clamp().
+
+Maintain excellent readability.
+
+Use comfortable line heights.
+
+Arabic and English typography must receive
+equal design attention.
+
+Do not simply mirror the English layout
+without adjusting Arabic typography.
+
+==================================================
+6. RESPONSIVE DESIGN
+==================================================
+
+The entire website must work beautifully on:
+
+320px mobile screens
+375px mobile screens
+390px mobile screens
+430px mobile screens
+768px tablets
+1024px laptops
+1440px desktops
+1920px large monitors
+
+Requirements:
+
+- No horizontal scrolling
+- No overlapping elements
+- No clipped headings
+- No broken cards
+- No overflowing navigation
+- No unreadable buttons
+- No hidden form fields
+- No layout shifting during loading
+
+Use responsive grids.
+
+Use fluid spacing.
+
+Use mobile-first development.
+
+Ensure touch targets are at least
+44 by 44 CSS pixels wherever practical.
+
+==================================================
+7. WEBSITE HEADER
+==================================================
+
+Create a premium corporate header.
+
+Desktop:
+
+ETC logo on the left in English mode.
+
+Main navigation:
+
+Home
+About Us
+Services
+Industries
+Insights
+Careers
+Contact Us
+
+Include:
+
+Language switcher
+Search
+Request a Proposal button
+
+Use an elegant mega menu for Services.
+
+The header should become sticky
+when appropriate.
+
+Use a subtle transition when scrolling.
+
+Mobile:
+
+Premium hamburger menu.
+
+Animated but accessible navigation drawer.
+
+Clearly visible language switcher.
+
+Search button.
+
+Request Proposal button.
+
+All menus must be fully functional.
+
+==================================================
+8. HOMEPAGE HERO SECTION
+==================================================
+
+Create a visually extraordinary homepage hero.
+
+The hero must immediately communicate
+that ETC is a premium professional
+consulting and tax advisory firm.
+
+Suggested English headline:
+
+"Clarity for Complex Decisions.
+Confidence for What Comes Next."
+
+Suggested Arabic headline:
+
+"رؤية أوضح للقرارات المعقدة.
+وثقة أكبر في خطوات المستقبل."
+
+These are proposed marketing headlines,
+not verified company claims.
+
+Create a premium hero composition using:
+
+- High-quality professional imagery
+- Elegant blue architectural elements
+- Subtle geometric overlays
+- Sophisticated lighting
+- Strong visual hierarchy
+- Professional CTA buttons
+
+Primary CTA:
+Explore Our Services
+
+Secondary CTA:
+Request a Consultation
+
+Use a professional visual of:
+
+Modern international business architecture,
+corporate environments, financial districts,
+or sophisticated abstract business concepts.
+
+Avoid fake employee portraits.
+
+Avoid fake office photographs presented
+as actual ETC premises.
+
+Avoid generic stock-photo overload.
+
+The hero must feel impressive
+on both desktop and mobile.
+
+==================================================
+9. HOMEPAGE STRUCTURE
+==================================================
+
+Build the homepage with the following sections.
+
+SECTION 1:
+Premium Hero
+
+SECTION 2:
+Introduction to ETC
+
+SECTION 3:
+Our Core Services
+
+SECTION 4:
+Why ETC
+
+SECTION 5:
+International Tax Advisory
+
+SECTION 6:
+Industries We Serve
+
+SECTION 7:
+Insights and Perspectives
+
+SECTION 8:
+Our Approach
+
+SECTION 9:
+Request a Proposal
+
+SECTION 10:
+Contact and Footer
+
+Use alternating layouts to create
+visual rhythm.
+
+Avoid repetitive card grids.
+
+Each section must have a clear purpose.
+
+Use generous whitespace.
+
+Create elegant transitions between sections.
+
+==================================================
+10. ABOUT US
+==================================================
+
+Create a comprehensive About Us section.
+
+Pages:
+
+Company Overview
+Who We Are
+Our Vision
+Our Mission
+Why ETC
+Professional Credentials
+Our Approach
+
+Extract factual content from
+the uploaded company profile.
+
+Preserve the intended meaning.
+
+Improve grammar and presentation
+without changing the underlying facts.
+
+Treat historical targets as historical.
+
+For example, do not present an old
+vision target date as a current achievement.
+
+Professional credentials must be
+displayed only when supported by
+the company profile.
+
+Do not invent memberships.
+
+Do not invent professional registrations.
+
+Do not invent awards.
+
+Do not invent years of experience.
+
+==================================================
+11. SERVICES ARCHITECTURE
+==================================================
+
+Create detailed service pages.
+
+Use services supported by the
+uploaded company profile.
+
+MAIN SERVICE CATEGORY:
+
+TAX SERVICES
+
+Include:
+
+Indirect Tax and VAT
+Tax Accounting
+Tax Compliance
+Tax Reporting
+Tax Ruling Applications
+VAT Refund and Settlement
+Electronic Invoicing Advisory
+Tax Refund Advisory
+
+SECOND MAIN CATEGORY:
+
+INTERNATIONAL TAX ADVISORY
+
+Include:
+
+International Tax Planning
+Cross-Border Transactions
+Double Tax Treaty Advisory
+Withholding Tax Refund Advisory
+Country-by-Country Reporting
+Tax Aspects of Mergers and Acquisitions
+
+For each service page include:
+
+1. Professional hero section
+2. Service overview
+3. Business challenges
+4. How ETC can assist
+5. Service scope
+6. Related services
+7. Consultation CTA
+8. Request Proposal CTA
+
+Do not invent detailed legal guarantees.
+
+Do not claim guaranteed tax savings.
+
+Do not fabricate service results.
+
+Any additional services must be
+disabled until approved by the administrator.
+
+==================================================
+12. INDUSTRIES
+==================================================
+
+Create a premium Industries section.
+
+Suggested industry categories:
+
+Manufacturing
+Financial Services
+Real Estate
+Construction
+Technology
+Healthcare
+Retail
+Logistics
+Energy
+
+These are proposed website categories.
+
+Do not imply that ETC has verified
+experience in each industry.
+
+Only publish industry-specific
+experience claims after confirmation.
+
+Each industry page should explain
+general challenges and relevant services.
+
+Do not invent client case studies.
+
+==================================================
+13. INSIGHTS AND PUBLICATIONS
+==================================================
+
+Create a professional editorial section.
+
+Features:
+
+Article listing
+Category filtering
+Search
+Article details
+Related articles
+Featured insights
+Publication dates
+Author attribution when verified
+SEO metadata
+Social sharing
+
+Suggested categories:
+
+Tax Updates
+International Taxation
+Business Advisory
+Regulatory Developments
+Financial Insights
+
+Do not fabricate published articles.
+
+Do not create fake regulatory updates.
+
+Do not generate invented legal references.
+
+Provide an empty-state experience
+until genuine articles are published.
+
+Administrators must be able to
+create, edit, publish, and unpublish articles.
+
+==================================================
+14. REQUEST FOR PROPOSAL
+==================================================
+
+Create a sophisticated multi-step
+Request for Proposal system.
+
+Design inspiration:
+Professional corporate RFP forms.
+
+Use a numbered step indicator.
+
+STEP 1:
+Contact Information
+
+Fields:
+
+First Name
+Last Name
+Business Email
+Phone Number
+Country
+Company Name
+Job Title
+Industry
+Existing Client: Yes / No
+
+STEP 2:
+Service Requirements
+
+Fields:
+
+Requested Service
+Project Description
+Business Requirements
+Preferred Contact Method
+Expected Timeline
+
+STEP 3:
+Supporting Documents
+
+Allow secure document uploads.
+
+Supported formats:
+
+PDF
+DOCX
+XLSX
+PNG
+JPG
+
+Set configurable file size limits.
+
+Validate file types on the server.
+
+Generate safe storage filenames.
+
+Do not expose private files publicly.
+
+STEP 4:
+Review and Submit
+
+Display all entered information.
+
+Allow users to return and edit.
+
+Include privacy acknowledgment.
+
+Require explicit submission.
+
+On successful submission:
+
+- Validate data server-side
+- Store the request in the database
+- Store attachments securely
+- Generate a unique request identifier
+- Show a confirmation page
+- Send notification if email is configured
+
+Never display a success message
+before the server confirms persistence.
+
+Prevent duplicate submissions.
+
+Use idempotency protection.
+
+If submission fails, preserve
+the user's entered information.
+
+==================================================
+15. CONTACT PAGE
+==================================================
+
+Create a premium Contact Us page.
+
+Include:
+
+Contact form
+Official email
+Verified office details
+Service inquiry selection
+Professional CTA
+
+Do not invent an office address.
+
+Do not invent a phone number.
+
+Do not invent office locations.
+
+Use verified information from
+the company profile only.
+
+If contact information is missing,
+provide an administrator setting
+to complete it.
+
+Use a map only when an actual
+verified address is available.
+
+==================================================
+16. CAREERS PAGE
+==================================================
+
+Create a Careers page.
+
+Include:
+
+Company introduction
+Career opportunities
+Job listings
+Application form
+
+Do not publish fake vacancies.
+
+Show a professional empty state
+when no positions are available.
+
+Allow administrators to publish
+real vacancies.
+
+Uploaded CV files must be stored securely.
+
+==================================================
+17. COMPLETE BILINGUAL SYSTEM
+==================================================
+
+The entire website must support:
+
+Arabic
+English
+
+English:
+LTR
+
+Arabic:
+RTL
+
+The language switcher must work
+on every page.
+
+Language switching must preserve
+the current page whenever possible.
+
+Translate:
+
+Navigation
+Headings
+Buttons
+Forms
+Validation messages
+Notifications
+Error messages
+Success messages
+Footer
+Admin dashboard
+Service pages
+Article interfaces
+Privacy notices
+
+No untranslated interface strings.
+
+No mixed-language interface errors.
+
+Do not rely on automatic browser
+translation.
+
+Use structured localization files.
+
+Recommended:
+
+react-i18next or an equivalent
+maintained localization solution.
+
+Persist language preference.
+
+Use browser language only as
+an initial preference.
+
+Provide manual language switching.
+
+Use correct HTML lang and dir attributes.
+
+Support Arabic search.
+
+Support Arabic form input.
+
+Use locale-aware date formatting.
+
+Ensure RTL icons and navigation
+behave correctly.
+
+==================================================
+18. ADMINISTRATION DASHBOARD
+==================================================
+
+Create a secure administration system.
+
+The dashboard must be accessible
+only to authorized users.
+
+Features:
+
+Overview
+RFP Requests
+Contact Messages
+Services Management
+Articles Management
+Careers Management
+Media Library
+Website Settings
+Language Content Management
+Audit Logs
+
+Use real database records.
+
+Never create fake clients.
+
+Never create fake requests.
+
+Never create demo administrators.
+
+Never display sample credentials.
+
+The first administrator must be
+provisioned securely by the owner.
+
+Use role-based access control.
+
+Suggested roles:
+
+Owner
+Administrator
+Content Editor
+Request Manager
+Viewer
+
+Enforce permissions on the server.
+
+Never rely only on hiding buttons.
+
+Owner permissions must not be
+automatically granted to public users.
+
+==================================================
+19. DATABASE AND BACKEND
+==================================================
+
+Use a real persistent backend.
+
+Preferred Google ecosystem:
+
+Firebase Authentication
+Cloud Firestore
+Cloud Storage
+Google Cloud Run
+
+Use official maintained SDKs.
+
+Create a documented database schema.
+
+Suggested collections:
+
+users
+roles
+services
+articles
+rfp_requests
+contact_messages
+job_openings
+job_applications
+site_settings
+audit_logs
+
+Use strict access control.
+
+Validate every write.
+
+Do not allow public users to
+read private client requests.
+
+Do not expose private attachments.
+
+Use server-side authorization.
+
+Use database security rules.
+
+Do not store sensitive secrets
+in frontend source code.
+
+Do not use localStorage as
+the primary business database.
+
+If Firebase is not configured,
+do not pretend that submissions
+are being saved.
+
+Display an accurate configuration
+status to administrators.
+
+==================================================
+20. SECURITY
+==================================================
+
+Implement security by design.
+
+Requirements:
+
+HTTPS
+Secure authentication
+Role-based authorization
+Server-side validation
+Rate limiting
+Spam protection
+Secure file uploads
+Safe error handling
+Secret management
+Audit logging
+Protection against common web attacks
+
+Use OWASP ASVS as a security
+verification reference.
+
+Do not expose stack traces
+to public users.
+
+Do not log passwords.
+
+Do not log sensitive document contents.
+
+Use secure session management.
+
+Protect administrative endpoints.
+
+Apply least-privilege access.
+
+Use appropriate security headers.
+
+Do not hardcode API keys or passwords.
+
+Implement a clear privacy policy
+publishing workflow.
+
+Do not invent legal compliance claims.
+
+==================================================
+21. PERFORMANCE
+==================================================
+
+Optimize for excellent performance.
+
+Use:
+
+Code splitting
+Lazy loading
+Responsive images
+Modern image formats
+Caching
+Asset optimization
+Efficient database queries
+Minimal JavaScript bundles
+
+Use Lighthouse and Core Web Vitals
+as measurement tools.
+
+Performance targets:
+
+LCP <= 2.5 seconds
+INP <= 200 milliseconds
+CLS <= 0.1
+
+These are performance targets,
+not automatic guarantees.
+
+Aim for Lighthouse scores of 90+
+where practical.
+
+Do not sacrifice functionality
+to obtain artificial scores.
+
+==================================================
+22. SEO
+==================================================
+
+Implement professional technical SEO.
+
+Requirements:
+
+Unique page titles
+Meta descriptions
+Canonical URLs
+XML sitemap
+Robots.txt
+Open Graph metadata
+Structured data where appropriate
+Semantic HTML
+Arabic and English hreflang
+Accessible heading hierarchy
+Clean URLs
+
+Avoid duplicate translated content.
+
+Do not invent reviews or ratings.
+
+Do not generate misleading
+structured data.
+
+==================================================
+23. ACCESSIBILITY
+==================================================
+
+Target WCAG 2.2 AA.
+
+Requirements:
+
+Keyboard navigation
+Visible focus indicators
+Accessible forms
+Proper labels
+Sufficient color contrast
+Semantic headings
+Screen reader support
+Accessible mobile menus
+Reduced motion support
+
+All important functionality must
+work without a mouse.
+
+==================================================
+24. ANIMATIONS AND INTERACTIONS
+==================================================
+
+Use premium restrained animations.
+
+Examples:
+
+Subtle fade-in
+Smooth section reveals
+Elegant hover states
+Refined button transitions
+Professional dropdown animations
+Light parallax where appropriate
+
+Respect prefers-reduced-motion.
+
+Avoid distracting effects.
+
+Avoid excessive animation libraries.
+
+Animations must never interfere
+with usability or performance.
+
+==================================================
+25. FOOTER
+==================================================
+
+Create a comprehensive corporate footer.
+
+Include:
+
+ETC branding
+Company description
+Services
+Quick links
+Contact
+Language selector
+Privacy Policy
+Terms of Use
+Copyright
+
+Use only verified contact details.
+
+Use the current year dynamically.
+
+Do not invent social media accounts.
+
+Only show social links when configured.
+
+==================================================
+26. CLOUD DEPLOYMENT
+==================================================
+
+Prepare the application for
+Google Cloud Run deployment.
+
+Requirements:
+
+Production build
+Environment variable configuration
+Health endpoint
+Structured logging
+Error handling
+Container compatibility
+Deployment documentation
+Rollback instructions
+
+Support custom domain configuration.
+
+Support HTTPS.
+
+Keep deployment configuration
+separate from application content.
+
+Do not claim high availability
+without appropriate infrastructure.
+
+Provide guidance for:
+
+Monitoring
+Alerting
+Backups
+Recovery testing
+Capacity planning
+Load testing
+
+Ensure the application can be
+deployed independently from
+the AI Studio development environment.
+
+==================================================
+27. QUALITY ASSURANCE
+==================================================
+
+Before considering the project complete:
+
+Run available automated checks.
+
+Validate TypeScript.
+
+Run linting.
+
+Run production build.
+
+Check routing.
+
+Check localization.
+
+Check responsive layouts.
+
+Check form validation.
+
+Check authentication.
+
+Check authorization.
+
+Check database operations.
+
+Check file uploads.
+
+Check error handling.
+
+Check accessibility.
+
+Check SEO metadata.
+
+Check performance.
+
+Check security-sensitive endpoints.
+
+Do not claim tests passed
+unless they actually ran.
+
+If a test cannot run,
+report it clearly.
+
+Fix all detected blocking errors.
+
+Do not leave broken navigation.
+
+Do not leave dead buttons.
+
+Do not leave nonfunctional forms.
+
+Do not hide errors with fake
+success notifications.
+
+==================================================
+28. PROJECT STRUCTURE
+==================================================
+
+Use a clean maintainable architecture.
+
+Separate:
+
+Components
+Pages
+Layouts
+Hooks
+Services
+Database access
+Authentication
+Authorization
+Localization
+Validation
+Configuration
+Utilities
+Types
+Tests
+
+Avoid creating one enormous component.
+
+Avoid duplicated business logic.
+
+Use reusable UI components.
+
+Use consistent naming conventions.
+
+Include clear documentation.
+
+==================================================
+29. IMPLEMENTATION STRATEGY
+==================================================
+
+Build the project systematically.
+
+PHASE 1:
+Inspect the uploaded company profile.
+
+PHASE 2:
+Extract verified company information.
+
+PHASE 3:
+Establish the design system.
+
+PHASE 4:
+Create responsive site architecture.
+
+PHASE 5:
+Implement all public pages.
+
+PHASE 6:
+Implement Arabic and English localization.
+
+PHASE 7:
+Implement database integration.
+
+PHASE 8:
+Implement RFP submission system.
+
+PHASE 9:
+Implement secure administration.
+
+PHASE 10:
+Implement SEO and accessibility.
+
+PHASE 11:
+Run automated checks.
+
+PHASE 12:
+Fix detected issues.
+
+PHASE 13:
+Prepare production deployment.
+
+Work through these phases autonomously.
+
+Do not stop after producing
+a homepage mockup.
+
+Do not replace functional requirements
+with static demonstrations.
+
+If external configuration is required,
+identify it explicitly.
+
+Do not fabricate successful integrations.
+
+==================================================
+30. FINAL ACCEPTANCE CRITERIA
+==================================================
+
+The project is acceptable only when:
+
+1. The website has a coherent premium design.
+2. Desktop layouts are professional.
+3. Mobile layouts are fully responsive.
+4. Arabic works correctly.
+5. English works correctly.
+6. Language switching works.
+7. Navigation works.
+8. All implemented pages load.
+9. Forms validate correctly.
+10. Real submissions persist when configured.
+11. Admin routes are protected.
+12. Role permissions are enforced.
+13. Uploaded documents are protected.
+14. No fabricated company data is published.
+15. No demo users are generated.
+16. No exposed credentials exist.
+17. Production build succeeds.
+18. Detected blocking errors are fixed.
+19. Deployment instructions are complete.
+20. Remaining limitations are documented.
+
+Do not report completion merely because
+the interface looks finished.
+
+==================================================
+31. FINAL INSTRUCTION
+==================================================
+
+Build ETC International as a premium,
+enterprise-grade bilingual corporate website.
+
+The design must be visually impressive,
+distinctive, trustworthy, and exceptionally clear.
+
+Prioritize:
+
+Design excellence
+Real functionality
+Data integrity
+Security
+Accessibility
+Performance
+Maintainability
+Scalability
+
+Use the uploaded company profile as
+the source of truth.
+
+Never fabricate business information.
+
+Never simulate successful database writes.
+
+Never claim untested functionality works.
+
+Generate the actual application code,
+not merely a description or implementation plan.
+
+Begin implementation immediately.
+
+Continue until all implementable
+requirements are completed.
+
+After implementation, provide:
+
+1. Completed features
+2. Files and architecture
+3. Tests actually executed
+4. Test results
+5. Required external configuration
+6. Deployment instructions
+7. Remaining limitations
+
+The final website must be suitable
+for a serious international consulting
+business after production verification.

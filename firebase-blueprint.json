@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authorized staff profile and assigned RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "administrator", "content_editor", "request_manager", "viewer"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Bilingual accounting, audit, tax, or advisory service record with publication status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9\\-]+$" },
+        "divisionId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sourceType": { "type": "string", "enum": ["documented", "proposed"] },
+        "status": { "type": "string", "enum": ["draft", "pending_review", "published", "archived"] },
+        "regulated": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "displayOrder": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "summaryEn": { "type": "string", "maxLength": 600 },
+        "summaryAr": { "type": "string", "maxLength": 600 },
+        "introEn": { "type": "string", "maxLength": 2000 },
+        "introAr": { "type": "string", "maxLength": 2000 },
+        "approachEn": { "type": "string", "maxLength": 2000 },
+        "approachAr": { "type": "string", "maxLength": 2000 },
+        "seoTitleEn": { "type": "string", "maxLength": 160 },
+        "seoTitleAr": { "type": "string", "maxLength": 160 },
+        "seoDescriptionEn": { "type": "string", "maxLength": 320 },
+        "seoDescriptionAr": { "type": "string", "maxLength": 320 },
+        "challengesEn": { "type": "array" },
+        "challengesAr": { "type": "array" },
+        "scopeEn": { "type": "array" },
+        "scopeAr": { "type": "array" },
+        "benefitsEn": { "type": "array" },
+        "benefitsAr": { "type": "array" },
+        "relatedServiceIds": { "type": "array" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "divisionId", "sourceType", "status", "regulated", "featured", "displayOrder", "titleEn", "titleAr", "updatedAt"]
+    },
+    "RfpRequest": {
+      "title": "RfpRequest",
+      "description": "Submitted Request for Proposal containing contact details, requirements, and attachment metadata.",
+      "type": "object",
+      "properties": {
+        "referenceId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Z0-9\\-]+$" },
+        "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["new", "in_review", "proposal_sent", "closed"] },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "lastName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "businessEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "phoneNumber": { "type": "string", "maxLength": 40 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "jobTitle": { "type": "string", "maxLength": 120 },
+        "industry": { "type": "string", "maxLength": 120 },
+        "existingClient": { "type": "boolean" },
+        "serviceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "serviceTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "projectDescription": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "businessRequirements": { "type": "string", "maxLength": 4000 },
+        "preferredContactMethod": { "type": "string", "enum": ["email", "phone", "meeting"] },
+        "expectedTimeline": { "type": "string", "maxLength": 120 },
+        "attachments": { "type": "array" },
+        "privacyAccepted": { "type": "boolean" },
+        "locale": { "type": "string", "enum": ["en", "ar"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceId", "idempotencyKey", "status", "firstName", "lastName", "businessEmail", "country", "companyName", "existingClient", "serviceId", "serviceTitle", "projectDescription", "preferredContactMethod", "privacyAccepted", "locale", "createdAt", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "General inquiry or service consultation request submitted via Contact page.",
+      "type": "object",
+      "properties": {
+        "referenceId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Z0-9\\-]+$" },
+        "status": { "type": "string", "enum": ["new", "responded", "archived"] },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "company": { "type": "string", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "serviceTopic": { "type": "string", "maxLength": 180 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "privacyAccepted": { "type": "boolean" },
+        "locale": { "type": "string", "enum": ["en", "ar"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceId", "status", "fullName", "email", "message", "privacyAccepted", "locale", "createdAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Genuine bilingual insight or regulatory publication managed by administrators.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9\\-]+$" },
+        "category": { "type": "string", "enum": ["tax_updates", "international_taxation", "business_advisory", "regulatory_developments", "financial_insights"] },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "featured": { "type": "boolean" },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "excerptEn": { "type": "string", "maxLength": 500 },
+        "excerptAr": { "type": "string", "maxLength": 500 },
+        "bodyEn": { "type": "string", "maxLength": 20000 },
+        "bodyAr": { "type": "string", "maxLength": 20000 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "publishedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "category", "status", "featured", "titleEn", "titleAr", "updatedAt"]
+    },
+    "JobOpening": {
+      "title": "JobOpening",
+      "description": "Administrator-published career vacancy.",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["draft", "published", "closed"] },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "departmentEn": { "type": "string", "maxLength": 120 },
+        "departmentAr": { "type": "string", "maxLength": 120 },
+        "locationEn": { "type": "string", "maxLength": 120 },
+        "locationAr": { "type": "string", "maxLength": 120 },
+        "employmentType": { "type": "string", "enum": ["full_time", "part_time", "contract", "internship"] },
+        "descriptionEn": { "type": "string", "maxLength": 6000 },
+        "descriptionAr": { "type": "string", "maxLength": 6000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["status", "titleEn", "titleAr", "employmentType", "updatedAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Candidate job application referencing a published opening.",
+      "type": "object",
+      "properties": {
+        "openingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "openingTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "coverNote": { "type": "string", "maxLength": 3000 },
+        "cvFileMeta": { "type": "string", "maxLength": 400 },
+        "privacyAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["openingId", "openingTitle", "fullName", "email", "privacyAccepted", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Verified corporate settings managed exclusively by administrators.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 100 },
+        "establishedYear": { "type": "string", "maxLength": 10 },
+        "legalName": { "type": "string", "maxLength": 140 },
+        "legalNameAr": { "type": "string", "maxLength": 140 },
+        "ownerNameEn": { "type": "string", "maxLength": 120 },
+        "ownerNameAr": { "type": "string", "maxLength": 120 },
+        "ownerTitleEn": { "type": "string", "maxLength": 120 },
+        "ownerTitleAr": { "type": "string", "maxLength": 120 },
+        "primaryPhone": { "type": "string", "maxLength": 40 },
+        "secondaryPhone": { "type": "string", "maxLength": 40 },
+        "officialEmail": { "type": "string", "maxLength": 254 },
+        "secondaryEmail": { "type": "string", "maxLength": 254 },
+        "officialWebsite": { "type": "string", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "officeAddressEn": { "type": "string", "maxLength": 300 },
+        "officeAddressAr": { "type": "string", "maxLength": 300 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "linkedInUrl": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "legalName", "officialEmail", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative activity log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "targetType": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authorized staff user profiles and roles."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Service catalog overrides and admin-created bilingual services."
+    },
+    "/rfp_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/RfpRequest" },
+      "description": "Client RFP submissions (write-only for public, read/manage for authorized staff)."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact inquiries (write-only for public, read/manage for authorized staff)."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Insights and publications (public read only when published)."
+    },
+    "/job_openings/{openingId}": {
+      "schema": { "$ref": "#/entities/JobOpening" },
+      "description": "Career vacancies (public read only when published)."
+    },
+    "/job_applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/JobApplication" },
+      "description": "Candidate applications (write-only for public, read for authorized staff)."
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Publicly readable corporate settings writable only by administrators."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only administrative audit logs."
+    }
+  }
+}
