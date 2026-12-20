@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, Globe, Mail, Menu, Phone, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Globe, Mail, Menu, MessageCircle, Phone, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DIVISION_GROUPS, SERVICE_DIVISIONS } from '../data/serviceCatalog';
-import { toTelHref } from '../utils/phone';
+import { toTelHref, toWhatsAppHref, WHATSAPP_PREFILL } from '../utils/phone';
 import { BrandMark } from './BrandMark';
+import { createTripleClickState, registerLogoClick } from '../utils/cmsHelpers';
 
 export function Header() {
-  const { locale, t, path, navigate, toggleLocale, setSearchOpen, siteSettings } = useApp();
+  const { locale, t, path, navigate, toggleLocale, setSearchOpen, siteSettings, setLoginModalOpen, isAuthenticatedAdmin, setAdminMode } = useApp();
   const primaryPhone = siteSettings.primaryPhone || siteSettings.phone || '01004549800';
   const secondaryPhone = siteSettings.secondaryPhone || '01027766844';
   const officialEmail = siteSettings.officialEmail || 'etc@etc-et.com';
@@ -15,6 +16,7 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
+  const logoClickRef = useRef(createTripleClickState());
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
@@ -70,15 +72,26 @@ export function Header() {
       </a>
 
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 h-[72px] flex items-center justify-between gap-6">
-        {/* Zone 1: Brand wordmark only */}
+        {/* Zone 1: Brand wordmark only (silent 5-click within 3s opens hidden auth) */}
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault();
-            navigate('/');
+            const result = registerLogoClick(logoClickRef.current, Date.now());
+            logoClickRef.current = result.nextState;
             setMegaOpen(false);
+            if (result.triggered) {
+              if (isAuthenticatedAdmin) {
+                setAdminMode(true);
+                navigate('/admin');
+              } else {
+                setLoginModalOpen(true);
+              }
+              return;
+            }
+            navigate('/');
           }}
-          className="whitespace-nowrap shrink-0 focus-visible:outline-2"
+          className="whitespace-nowrap shrink-0 focus-visible:outline-2 select-none"
         >
           <BrandMark />
         </a>
@@ -158,7 +171,27 @@ export function Header() {
         </nav>
 
         {/* Zone 3: Actions */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <a
+            href={toTelHref(primaryPhone)}
+            aria-label={`${t.contact.callNow} ${primaryPhone}`}
+            title={`${t.contact.callNow}: ${primaryPhone}`}
+            className="hidden md:inline-flex min-w-[38px] min-h-[38px] items-center justify-center text-[#0B1F3A] hover:text-[#2563EB] transition-colors"
+          >
+            <Phone className="w-[17px] h-[17px]" />
+          </a>
+
+          <a
+            href={toWhatsAppHref(primaryPhone, WHATSAPP_PREFILL[locale])}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${t.contact.whatsapp} ${primaryPhone}`}
+            title={`${t.contact.whatsapp}: ${primaryPhone}`}
+            className="hidden md:inline-flex min-w-[38px] min-h-[38px] items-center justify-center text-[#15803D] hover:text-[#166534] transition-colors"
+          >
+            <MessageCircle className="w-[18px] h-[18px]" />
+          </a>
+
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
@@ -374,23 +407,45 @@ export function Header() {
 
           <div className="mt-6 pt-5 border-t border-slate-200 space-y-2.5 text-sm">
             <p className="text-xs font-semibold text-[#0B1F3A]">{t.contact.contactUsLabel}</p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              <a
-                href={toTelHref(primaryPhone)}
-                dir="ltr"
-                className="inline-flex items-center gap-1.5 text-[#174A8B] font-medium tabular-nums"
-              >
-                <Phone className="w-3.5 h-3.5" />
-                <span>{primaryPhone}</span>
-              </a>
-              <a
-                href={toTelHref(secondaryPhone)}
-                dir="ltr"
-                className="inline-flex items-center gap-1.5 text-[#174A8B] font-medium tabular-nums"
-              >
-                <Phone className="w-3.5 h-3.5" />
-                <span>{secondaryPhone}</span>
-              </a>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <a
+                  href={toTelHref(primaryPhone)}
+                  dir="ltr"
+                  className="inline-flex items-center gap-1.5 text-[#174A8B] font-medium tabular-nums"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>{primaryPhone}</span>
+                </a>
+                <a
+                  href={toWhatsAppHref(primaryPhone, WHATSAPP_PREFILL[locale])}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:text-[#166534] underline underline-offset-4"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{t.contact.whatsapp}</span>
+                </a>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <a
+                  href={toTelHref(secondaryPhone)}
+                  dir="ltr"
+                  className="inline-flex items-center gap-1.5 text-[#174A8B] font-medium tabular-nums"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>{secondaryPhone}</span>
+                </a>
+                <a
+                  href={toWhatsAppHref(secondaryPhone, WHATSAPP_PREFILL[locale])}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:text-[#166534] underline underline-offset-4"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{t.contact.whatsapp}</span>
+                </a>
+              </div>
             </div>
             <div className="flex flex-col gap-1.5">
               <a

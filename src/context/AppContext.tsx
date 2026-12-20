@@ -5,12 +5,34 @@ import { INITIAL_SERVICES } from '../data/serviceCatalog';
 import { getUiCopy } from '../data/i18n';
 import { auth, googleProvider, testFirestoreConnection } from '../firebase/config';
 import {
+  fetchPublishedArticles,
   fetchPublishedServiceOverrides,
+  fetchPublishedSiteContentBlocks,
   fetchSiteSettings,
   resolveUserRole,
+  saveSiteContentBlockFirestore,
 } from '../firebase/repository';
-import type { Locale, ServiceItem, SiteSettings, StaffRole } from '../types/domain';
-import { mergeServiceOverrides } from '../utils/catalogHelpers';
+import type {
+  ArticleRecord,
+  Locale,
+  OwnerSession,
+  ServiceItem,
+  SiteContentBlock,
+  SiteContentKey,
+  SiteSettings,
+  StaffRole,
+} from '../types/domain';
+import { canEditContent, mergeServiceOverrides } from '../utils/catalogHelpers';
+import { getAdminBearerHeader, setActiveOwnerBearerToken } from '../utils/emailClient';
+
+export interface SiteContentMutationPayload {
+  action: 'save_draft' | 'publish' | 'restore' | 'discard_draft';
+  valueEn?: string;
+  valueAr?: string;
+  imageUrl?: string;
+  enabled?: boolean;
+  versionId?: string;
+}
 
 interface AppContextValue {
   locale: Locale;
@@ -28,9 +50,29 @@ interface AppContextValue {
   applyServiceOverrideLocal: (service: ServiceItem) => void;
   siteSettings: SiteSettings;
   setSiteSettingsState: (settings: SiteSettings) => void;
+  // Published Knowledge Center articles (strictly status === 'published')
+  publishedArticles: ArticleRecord[];
+  refreshPublicContent: () => Promise<void>;
+  // Editable site content blocks (public published, or full drafts when admin is authenticated)
+  cmsContent: Record<string, SiteContentBlock>;
+  refreshAdminCmsContent: () => Promise<void>;
+  mutateCmsContent: (key: SiteContentKey, payload: SiteContentMutationPayload) => Promise<SiteContentBlock>;
+  // Auth & unified hidden administration mode (owner token kept strictly in memory)
   user: User | null;
   authReady: boolean;
   staffRole: StaffRole | null;
+  ownerSession: OwnerSession | null;
+  isAuthenticatedAdmin: boolean;
+  activeAdminRole: StaffRole | null;
+  loginModalOpen: boolean;
+  setLoginModalOpen: (open: boolean) => void;
+  adminMode: boolean;
+  setAdminMode: (open: boolean) => void;
+  editWebsiteMode: boolean;
+  setEditWebsiteMode: (enabled: boolean) => void;
+  previewDraftMode: boolean;
+  setPreviewDraftMode: (enabled: boolean) => void;
+  applyOwnerSession: (session: OwnerSession) => void;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   firebaseConnected: boolean;
@@ -48,6 +90,22 @@ function getInitialLocale(): Locale {
   return navLang.startsWith('ar') ? 'ar' : 'en';
 }
 
+function mergeArticlesBySlug(primary: ArticleRecord[], secondary: ArticleRecord[]): ArticleRecord[] {
+  const map = new Map<string, ArticleRecord>();
+  for (const item of [...secondary, ...primary]) {
+    if (item.status !== 'published') continue;
+    const key = (item.slug || item.id || '').toLowerCase();
+    if (!key) continue;
+    const existing = map.get(key);
+    if (!existing || (item.updatedAt || '') >= (existing.updatedAt || '')) {
+      map.set(key, item);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) =>
+    (b.publishedAt || b.updatedAt || '').localeCompare(a.publishedAt || a.updatedAt || '')
+  );
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(getInitialLocale);
   const [locationState, setLocationState] = useState(() => ({
@@ -57,13 +115,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [serviceOverrides, setServiceOverrides] = useState<ServiceItem[]>([]);
   const [siteSettings, setSiteSettingsState] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [publishedArticles, setPublishedArticles] = useState<ArticleRecord[]>([]);
+  const [cmsContent, setCmsContent] = useState<Record<string, SiteContentBlock>>({});
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
+  // Kept strictly in React memory — never stored in localStorage/sessionStorage
+  const [ownerSession, setOwnerSession] = useState<OwnerSession | null>(null);
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [adminMode, setAdminMode] = useState(false);
+  const [editWebsiteMode, setEditWebsiteMode] = useState(false);
+  const [previewDraftMode, setPreviewDraftMode] = useState(false);
   const [firebaseConnected, setFirebaseConnected] = useState(true);
 
   const dir: 'ltr' | 'rtl' = locale === 'ar' ? 'rtl' : 'ltr';
   const t = useMemo(() => getUiCopy(locale), [locale]);
+  const isAuthenticatedAdmin = Boolean(ownerSession || (user && staffRole));
+  const activeAdminRole: StaffRole | null = ownerSession ? ownerSession.role : staffRole;
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -82,23 +150,110 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const refreshPublicContent = useCallback(async () => {
+    try {
+      const [
+        fsSettings,
+        apiSettingsRes,
+        fsServices,
+        apiServicesRes,
+        fsArticles,
+        apiArticlesRes,
+        fsContent,
+        apiContentRes,
+      ] = await Promise.allSettled([
+        fetchSiteSettings(),
+        fetch('/api/public/site-settings').then((r) => (r.ok ? r.json() : null)),
+        fetchPublishedServiceOverrides(),
+        fetch('/api/public/services').then((r) => (r.ok ? r.json() : null)),
+        fetchPublishedArticles(),
+        fetch('/api/public/articles').then((r) => (r.ok ? r.json() : null)),
+        fetchPublishedSiteContentBlocks(),
+        fetch('/api/public/site-content').then((r) => (r.ok ? r.json() : null)),
+      ]);
+
+      // Site settings: merge default -> Firestore -> server durable store (most recent wins)
+      const sFs = fsSettings.status === 'fulfilled' ? fsSettings.value : null;
+      const sApi =
+        apiSettingsRes.status === 'fulfilled' && apiSettingsRes.value?.settings
+          ? (apiSettingsRes.value.settings as SiteSettings)
+          : null;
+      const mergeSettings = (incoming: SiteSettings): SiteSettings => ({
+        ...DEFAULT_SITE_SETTINGS,
+        ...incoming,
+        officeAddressEn: incoming.officeAddressEn?.trim() || DEFAULT_SITE_SETTINGS.officeAddressEn,
+        officeAddressAr: incoming.officeAddressAr?.trim() || DEFAULT_SITE_SETTINGS.officeAddressAr,
+      });
+      if (sFs && sApi) {
+        const winner = (sApi.updatedAt || '') >= (sFs.updatedAt || '') ? sApi : sFs;
+        setSiteSettingsState(mergeSettings(winner));
+      } else if (sApi) {
+        setSiteSettingsState(mergeSettings(sApi));
+      } else if (sFs) {
+        setSiteSettingsState(mergeSettings(sFs));
+      }
+
+      // Service overrides
+      const srvFs = fsServices.status === 'fulfilled' ? fsServices.value : [];
+      const srvApi =
+        apiServicesRes.status === 'fulfilled' && Array.isArray(apiServicesRes.value?.services)
+          ? (apiServicesRes.value.services as ServiceItem[])
+          : [];
+      const srvMap = new Map<string, ServiceItem>();
+      [...srvFs, ...srvApi].forEach((s) => srvMap.set(s.id, s));
+      if (srvMap.size > 0) setServiceOverrides(Array.from(srvMap.values()));
+
+      // Published articles
+      const artFs = fsArticles.status === 'fulfilled' ? fsArticles.value : [];
+      const artApi =
+        apiArticlesRes.status === 'fulfilled' && Array.isArray(apiArticlesRes.value?.articles)
+          ? (apiArticlesRes.value.articles as ArticleRecord[])
+          : [];
+      setPublishedArticles(mergeArticlesBySlug(artApi, artFs));
+
+      // Published site content blocks
+      const cFs = fsContent.status === 'fulfilled' ? fsContent.value : {};
+      const cApi =
+        apiContentRes.status === 'fulfilled' && apiContentRes.value?.content
+          ? (apiContentRes.value.content as Record<string, SiteContentBlock>)
+          : {};
+      const mergedBlocks: Record<string, SiteContentBlock> = { ...cFs };
+      for (const [k, block] of Object.entries(cApi)) {
+        const prev = mergedBlocks[k];
+        if (!prev || (block.updatedAt || '') >= (prev.updatedAt || '')) {
+          mergedBlocks[k] = block;
+        }
+      }
+      setCmsContent(mergedBlocks);
+    } catch {
+      // Keep current state safely on transient network error
+    }
+  }, []);
+
+  const refreshAdminCmsContent = useCallback(async () => {
+    try {
+      const headers = await getAdminBearerHeader();
+      const res = await fetch('/api/admin/site-content', { headers });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.content && typeof data.content === 'object') {
+        setCmsContent((prev) => ({ ...prev, ...data.content }));
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     testFirestoreConnection().then((ok) => {
       if (active) setFirebaseConnected(ok);
     });
-    fetchSiteSettings().then((remote) => {
-      if (active && remote) {
-        setSiteSettingsState({ ...DEFAULT_SITE_SETTINGS, ...remote });
-      }
-    });
-    fetchPublishedServiceOverrides().then((items) => {
-      if (active && items.length > 0) setServiceOverrides(items);
-    });
+    void refreshPublicContent();
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshPublicContent]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
@@ -113,6 +268,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
     return unsub;
   }, []);
+
+  useEffect(() => {
+    setActiveOwnerBearerToken(ownerSession?.token || null);
+    if (activeAdminRole && canEditContent(activeAdminRole)) {
+      void refreshAdminCmsContent();
+    } else {
+      setEditWebsiteMode(false);
+      setPreviewDraftMode(false);
+    }
+  }, [ownerSession, activeAdminRole, refreshAdminCmsContent]);
 
   const setLocale = useCallback((loc: Locale) => {
     setLocaleState(loc);
@@ -137,9 +302,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshPublishedServices = useCallback(async () => {
-    const items = await fetchPublishedServiceOverrides();
-    setServiceOverrides(items);
-  }, []);
+    await refreshPublicContent();
+  }, [refreshPublicContent]);
 
   const applyServiceOverrideLocal = useCallback((updated: ServiceItem) => {
     setServiceOverrides((prev) => {
@@ -153,6 +317,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const mutateCmsContent = useCallback(
+    async (key: SiteContentKey, payload: SiteContentMutationPayload): Promise<SiteContentBlock> => {
+      const headers = await getAdminBearerHeader();
+      const res = await fetch(`/api/admin/site-content/${encodeURIComponent(key)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || `Failed to update section (${res.status})`);
+      }
+      const savedBlock = data.block as SiteContentBlock;
+      if (data.content && typeof data.content === 'object') {
+        setCmsContent((prev) => ({ ...prev, ...data.content }));
+      } else {
+        setCmsContent((prev) => ({ ...prev, [key]: savedBlock }));
+      }
+      // Best-effort sync to Firestore when signed in via Firebase staff session
+      if (user && staffRole && !ownerSession) {
+        void saveSiteContentBlockFirestore(savedBlock).catch(() => undefined);
+      }
+      return savedBlock;
+    },
+    [user, staffRole, ownerSession]
+  );
+
+  const applyOwnerSession = useCallback((session: OwnerSession) => {
+    setActiveOwnerBearerToken(session.token);
+    setOwnerSession(session);
+    setAdminMode(true);
+    if (!canEditContent(session.role)) {
+      setEditWebsiteMode(false);
+      setPreviewDraftMode(false);
+    }
+    setLoginModalOpen(false);
+  }, []);
+
   const services = useMemo(
     () => mergeServiceOverrides(INITIAL_SERVICES, serviceOverrides),
     [serviceOverrides]
@@ -162,11 +364,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     await signInWithPopup(auth, googleProvider);
+    setAdminMode(true);
+    setLoginModalOpen(false);
   }, []);
 
   const logout = useCallback(async () => {
-    await signOut(auth);
-  }, []);
+    setActiveOwnerBearerToken(null);
+    setOwnerSession(null);
+    setAdminMode(false);
+    setEditWebsiteMode(false);
+    setPreviewDraftMode(false);
+    void fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    if (auth.currentUser) {
+      await signOut(auth);
+    }
+    void refreshPublicContent();
+  }, [refreshPublicContent]);
 
   const value: AppContextValue = useMemo(
     () => ({
@@ -185,9 +398,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       applyServiceOverrideLocal,
       siteSettings,
       setSiteSettingsState,
+      publishedArticles,
+      refreshPublicContent,
+      cmsContent,
+      refreshAdminCmsContent,
+      mutateCmsContent,
       user,
       authReady,
       staffRole,
+      ownerSession,
+      isAuthenticatedAdmin,
+      activeAdminRole,
+      loginModalOpen,
+      setLoginModalOpen,
+      adminMode,
+      setAdminMode,
+      editWebsiteMode,
+      setEditWebsiteMode,
+      previewDraftMode,
+      setPreviewDraftMode,
+      applyOwnerSession,
       signInWithGoogle,
       logout,
       firebaseConnected,
@@ -206,9 +436,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       refreshPublishedServices,
       applyServiceOverrideLocal,
       siteSettings,
+      publishedArticles,
+      refreshPublicContent,
+      cmsContent,
+      refreshAdminCmsContent,
+      mutateCmsContent,
       user,
       authReady,
       staffRole,
+      ownerSession,
+      isAuthenticatedAdmin,
+      activeAdminRole,
+      loginModalOpen,
+      adminMode,
+      editWebsiteMode,
+      previewDraftMode,
+      applyOwnerSession,
       signInWithGoogle,
       logout,
       firebaseConnected,

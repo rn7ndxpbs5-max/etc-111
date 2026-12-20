@@ -60,7 +60,7 @@
       "properties": {
         "referenceId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Z0-9\\-]+$" },
         "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "status": { "type": "string", "enum": ["new", "in_review", "proposal_sent", "closed"] },
+        "status": { "type": "string", "enum": ["new", "in_review", "proposal_sent", "responded", "completed", "closed"] },
         "firstName": { "type": "string", "minLength": 1, "maxLength": 100 },
         "lastName": { "type": "string", "minLength": 1, "maxLength": 100 },
         "businessEmail": { "type": "string", "format": "email", "maxLength": 254 },
@@ -105,24 +105,89 @@
     },
     "Article": {
       "title": "Article",
-      "description": "Genuine bilingual insight or regulatory publication managed by administrators.",
+      "description": "Verified bilingual Tax Knowledge Center article or regulatory update managed by administrators.",
       "type": "object",
       "properties": {
         "slug": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9\\-]+$" },
-        "category": { "type": "string", "enum": ["tax_updates", "international_taxation", "business_advisory", "regulatory_developments", "financial_insights"] },
-        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "category": {
+          "type": "string",
+          "enum": [
+            "egyptian_tax_updates",
+            "corporate_income_tax",
+            "value_added_tax",
+            "electronic_invoicing",
+            "electronic_receipts",
+            "international_taxation",
+            "transfer_pricing",
+            "double_taxation_treaties",
+            "tax_compliance",
+            "tax_audits_disputes",
+            "payroll_withholding",
+            "tax_planning",
+            "tax_legislation",
+            "financial_accounting_insights",
+            "tax_updates",
+            "business_advisory",
+            "regulatory_developments",
+            "financial_insights"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "source_verification_required", "pending_review", "approved", "published", "archived"]
+        },
+        "contentType": { "type": "string", "enum": ["official_update", "etc_analysis"] },
         "featured": { "type": "boolean" },
-        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "titleAr": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "excerptEn": { "type": "string", "maxLength": 500 },
-        "excerptAr": { "type": "string", "maxLength": 500 },
-        "bodyEn": { "type": "string", "maxLength": 20000 },
-        "bodyAr": { "type": "string", "maxLength": 20000 },
+        "pinnedToHome": { "type": "boolean" },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "excerptEn": { "type": "string", "maxLength": 800 },
+        "excerptAr": { "type": "string", "maxLength": 800 },
+        "bodyEn": { "type": "string", "maxLength": 40000 },
+        "bodyAr": { "type": "string", "maxLength": 40000 },
+        "implicationsEn": { "type": "string", "maxLength": 8000 },
+        "implicationsAr": { "type": "string", "maxLength": 8000 },
+        "complianceNotesEn": { "type": "string", "maxLength": 8000 },
+        "complianceNotesAr": { "type": "string", "maxLength": 8000 },
+        "legislationRefEn": { "type": "string", "maxLength": 1000 },
+        "legislationRefAr": { "type": "string", "maxLength": 1000 },
+        "sourceName": { "type": "string", "maxLength": 200 },
+        "sourceUrl": { "type": "string", "maxLength": 600 },
+        "sourcePublicationDate": { "type": "string", "maxLength": 40 },
+        "effectiveDate": { "type": "string", "maxLength": 40 },
+        "additionalSources": { "type": "array" },
         "authorName": { "type": "string", "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "relatedServices": { "type": "array" },
+        "relatedArticles": { "type": "array" },
+        "readingTimeMin": { "type": "number" },
+        "needsAmendmentReview": { "type": "boolean" },
+        "reviewFlagReason": { "type": "string", "maxLength": 500 },
+        "lastVerifiedAt": { "type": "string", "maxLength": 40 },
         "publishedAt": { "type": "string", "maxLength": 40 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["slug", "category", "status", "featured", "titleEn", "titleAr", "updatedAt"]
+    },
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Editable bilingual homepage, about, and footer content block with draft preview and version history.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "valueEn": { "type": "string", "maxLength": 4000 },
+        "valueAr": { "type": "string", "maxLength": 4000 },
+        "draftEn": { "type": "string", "maxLength": 4000 },
+        "draftAr": { "type": "string", "maxLength": 4000 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "draftImageUrl": { "type": "string", "maxLength": 600 },
+        "enabled": { "type": "boolean" },
+        "versions": { "type": "array" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["key", "status", "valueEn", "valueAr", "updatedAt"]
     },
     "JobOpening": {
       "title": "JobOpening",
@@ -187,6 +252,26 @@
       },
       "required": ["brandName", "legalName", "officialEmail", "updatedAt"]
     },
+    "EmailNotification": {
+      "title": "EmailNotification",
+      "description": "Durable notification tracking record linked to a submitted client request.",
+      "type": "object",
+      "properties": {
+        "referenceId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Z0-9\\-]+$" },
+        "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestType": { "type": "string", "enum": ["rfp", "contact", "consultation", "career", "inquiry"] },
+        "serviceTitle": { "type": "string", "maxLength": 200 },
+        "recipient": { "type": "string", "format": "email", "maxLength": 254 },
+        "status": { "type": "string", "enum": ["pending", "queued", "sent", "delivered", "failed"] },
+        "attempts": { "type": "number" },
+        "providerMessageId": { "type": "string", "maxLength": 128 },
+        "lastError": { "type": "string", "maxLength": 500 },
+        "locale": { "type": "string", "enum": ["en", "ar"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceId", "idempotencyKey", "requestType", "recipient", "status", "attempts", "createdAt", "updatedAt"]
+    },
     "AuditLog": {
       "title": "AuditLog",
       "description": "Immutable administrative activity log entry.",
@@ -235,6 +320,14 @@
     "/site_settings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteSettings" },
       "description": "Publicly readable corporate settings writable only by administrators."
+    },
+    "/site_content/{contentKey}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "Editable bilingual website sections (public read only when published)."
+    },
+    "/email_notifications/{jobId}": {
+      "schema": { "$ref": "#/entities/EmailNotification" },
+      "description": "Durable email notification tracking records (public create-only as pending; manager/owner read/update)."
     },
     "/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },

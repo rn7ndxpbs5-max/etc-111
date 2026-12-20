@@ -1,16 +1,21 @@
-import { Globe } from 'lucide-react';
+import { ExternalLink, Globe, MapPin } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_DIVISIONS } from '../data/serviceCatalog';
 import { BrandMark } from './BrandMark';
 import { isSafeHttpUrl } from '../utils/validation';
+import { toTelHref, toWhatsAppHref, WHATSAPP_PREFILL } from '../utils/phone';
+import { getOfficeAddress, toGoogleMapsSearchHref } from '../utils/address';
+import { EditableRegion } from './EditableRegion';
 
 export function Footer() {
   const { locale, t, navigate, toggleLocale, siteSettings } = useApp();
   const year = new Date().getFullYear();
+  const officeAddress = getOfficeAddress(locale, siteSettings);
+  const mapsSearchHref = toGoogleMapsSearchHref(officeAddress);
 
   return (
     <footer className="bg-[#0B1F3A] text-slate-200 border-t border-white/10">
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-16">
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 pt-16 pb-24 sm:pb-20">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/10">
           <div className="lg:col-span-4 space-y-5">
             <a
@@ -24,7 +29,11 @@ export function Footer() {
               <BrandMark inverted />
             </a>
             <p className="text-sm text-slate-300 leading-relaxed max-w-sm">
-              {t.footer.description}
+              <EditableRegion
+                contentKey="footer_description"
+                fallback={t.footer.description}
+                multiline
+              />
             </p>
             <button
               type="button"
@@ -106,23 +115,39 @@ export function Footer() {
                 ? siteSettings.legalNameAr || 'المصرية للاستشارات'
                 : siteSettings.legalName || 'Egyptian For Consultations'}
             </p>
-            <p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <a
-                href={`tel:+20${(siteSettings.primaryPhone || siteSettings.phone || '01004549800').replace(/^(\+20|20|0)/, '')}`}
+                href={toTelHref(siteSettings.primaryPhone || siteSettings.phone || '01004549800')}
                 dir="ltr"
                 className="hover:text-white tabular-nums inline-block underline underline-offset-4"
               >
                 {siteSettings.primaryPhone || siteSettings.phone || '01004549800'}
               </a>
+              <a
+                href={toWhatsAppHref(siteSettings.primaryPhone || siteSettings.phone || '01004549800', WHATSAPP_PREFILL[locale])}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-medium text-[#86EFAC] hover:text-white underline underline-offset-4"
+              >
+                {t.contact.whatsapp}
+              </a>
             </p>
             {siteSettings.secondaryPhone && (
-              <p>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <a
-                  href={`tel:+20${siteSettings.secondaryPhone.replace(/^(\+20|20|0)/, '')}`}
+                  href={toTelHref(siteSettings.secondaryPhone)}
                   dir="ltr"
                   className="hover:text-white tabular-nums inline-block underline underline-offset-4"
                 >
                   {siteSettings.secondaryPhone}
+                </a>
+                <a
+                  href={toWhatsAppHref(siteSettings.secondaryPhone, WHATSAPP_PREFILL[locale])}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium text-[#86EFAC] hover:text-white underline underline-offset-4"
+                >
+                  {t.contact.whatsapp}
                 </a>
               </p>
             )}
@@ -145,9 +170,23 @@ export function Footer() {
                 </a>
               )}
             </p>
-            {locale === 'ar'
-              ? siteSettings.officeAddressAr && <p>{siteSettings.officeAddressAr}</p>
-              : siteSettings.officeAddressEn && <p>{siteSettings.officeAddressEn}</p>}
+            <div className="pt-2 space-y-1.5">
+              <span className="text-slate-400 text-xs block">{t.contact.address}</span>
+              <p className="flex items-start gap-2 text-slate-200 leading-relaxed">
+                <MapPin className="w-4 h-4 text-[#93C5FD] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{officeAddress}</span>
+              </p>
+              <a
+                href={mapsSearchHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t.contact.mapsSearchAria}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#93C5FD] hover:text-white underline underline-offset-4 ps-6"
+              >
+                <span>{t.contact.openInMaps}</span>
+                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </a>
+            </div>
             {siteSettings.linkedInUrl && isSafeHttpUrl(siteSettings.linkedInUrl) && (
               <p className="pt-1">
                 <a
@@ -178,9 +217,6 @@ export function Footer() {
             </a>
             <a href="/terms" onClick={(e) => { e.preventDefault(); navigate('/terms'); }} className="hover:text-white">
               {t.footer.terms}
-            </a>
-            <a href="/admin" onClick={(e) => { e.preventDefault(); navigate('/admin'); }} className="hover:text-white">
-              {t.footer.adminPortal}
             </a>
           </div>
         </div>

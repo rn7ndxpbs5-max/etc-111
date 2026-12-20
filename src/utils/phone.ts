@@ -1,21 +1,40 @@
 /**
- * Formatting helpers for Egyptian mobile numbers so telephone links and
- * bidirectional (LTR/RTL) display stay accurate everywhere.
+ * Formatting helpers for Egyptian mobile numbers so telephone links,
+ * WhatsApp click-to-chat URLs, and bidirectional (LTR/RTL) display stay
+ * accurate everywhere.
  */
+export const WHATSAPP_PREFILL = {
+  en: 'Hello, I would like to inquire about ETC services.',
+  ar: 'مرحبًا، أرغب في الاستفسار عن خدمات ETC.',
+} as const;
+
 export function normalizeDigits(raw: string): string {
   return (raw || '').replace(/[^\d+]/g, '');
 }
 
-export function toTelHref(raw: string): string {
+function toEgyptE164Digits(raw: string): string {
   const digits = normalizeDigits(raw).replace(/^\+/, '');
   if (!digits) return '';
   if (digits.startsWith('20')) {
-    return `tel:+${digits}`;
+    return digits;
   }
   if (digits.startsWith('0') && digits.length === 11) {
-    return `tel:+20${digits.slice(1)}`;
+    return `20${digits.slice(1)}`;
   }
-  return `tel:+${digits}`;
+  return digits;
+}
+
+export function toTelHref(raw: string): string {
+  const e164 = toEgyptE164Digits(raw);
+  return e164 ? `tel:+${e164}` : '';
+}
+
+export function toWhatsAppHref(raw: string, message?: string): string {
+  const e164 = toEgyptE164Digits(raw);
+  if (!e164) return '';
+  const base = `https://wa.me/${e164}`;
+  const trimmed = message?.trim();
+  return trimmed ? `${base}?text=${encodeURIComponent(trimmed)}` : base;
 }
 
 export function formatEgyptPhoneIntl(raw: string): string {

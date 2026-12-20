@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-server
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.private_data
+.private_uploads
+.playwright-cli
+.aistudio
+*.log
+npm-debug.log*
+coverage

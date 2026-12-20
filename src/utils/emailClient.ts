@@ -62,11 +62,24 @@ export async function triggerEmailNotification(
   }
 }
 
-async function getBearerHeader(): Promise<Record<string, string>> {
+let activeOwnerToken: string | null = null;
+
+export function setActiveOwnerBearerToken(token: string | null) {
+  activeOwnerToken = token;
+}
+
+export async function getAdminBearerHeader(): Promise<Record<string, string>> {
+  if (activeOwnerToken) {
+    return { Authorization: `Bearer ${activeOwnerToken}` };
+  }
   const user = auth.currentUser;
   if (!user) throw new Error('Not signed in');
   const token = await user.getIdToken();
   return { Authorization: `Bearer ${token}` };
+}
+
+async function getBearerHeader(): Promise<Record<string, string>> {
+  return getAdminBearerHeader();
 }
 
 export async function fetchAdminEmailStatus(): Promise<EmailConfigStatus> {
@@ -96,3 +109,22 @@ export async function retryAdminEmailNotification(jobId: string): Promise<EmailN
   }
   return data.job;
 }
+
+export async function downloadAdminAttachment(fileId: string, originalName: string): Promise<void> {
+  const headers = await getBearerHeader();
+  const res = await fetch(`/api/admin/files/${encodeURIComponent(fileId)}`, { headers });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || `Unable to download file (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = originalName || `attachment-${fileId}`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+

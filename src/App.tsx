@@ -2,6 +2,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { SearchModal } from './components/SearchModal';
+import { FloatingContactWidget } from './components/FloatingContactWidget';
 import { AppProvider, useApp } from './context/AppContext';
 import { HomePage } from './pages/HomePage';
 import { AboutPage } from './pages/AboutPage';
@@ -11,11 +12,14 @@ import { ServiceDetailPage } from './pages/ServiceDetailPage';
 import { IndustriesPage } from './pages/IndustriesPage';
 import { IndustryDetailPage } from './pages/IndustryDetailPage';
 import { InsightsPage } from './pages/InsightsPage';
+import { ArticleDetailPage } from './pages/ArticleDetailPage';
 import { CareersPage } from './pages/CareersPage';
 import { RfpPage } from './pages/RfpPage';
 import { ContactPage } from './pages/ContactPage';
 import { LegalPage } from './pages/LegalPage';
 import { AdminPage } from './pages/AdminPage';
+import { AdminLoginModal } from './components/AdminLoginModal';
+import { AdminFloatingBar } from './components/AdminFloatingBar';
 
 const LEGACY_DIVISION_REDIRECTS: Record<string, string> = {
   'social-insurance-workforce': 'social-insurance',
@@ -43,6 +47,9 @@ function AppRouter() {
     return <IndustryDetailPage slug={parts[1]} />;
   }
   if (clean === '/insights') return <InsightsPage />;
+  if (parts[0] === 'insights' && parts.length >= 2) {
+    return <ArticleDetailPage slug={parts[1]} />;
+  }
   if (clean === '/careers') return <CareersPage />;
   if (clean === '/rfp') return <RfpPage />;
   if (clean === '/contact') return <ContactPage />;
@@ -63,7 +70,10 @@ export default function App() {
             <AppRouter />
           </main>
           <Footer />
+          <FloatingContactWidget />
           <SearchModal />
+          <AdminFloatingBar />
+          <AdminLoginModal />
         </div>
       </AppProvider>
     </ErrorBoundary>

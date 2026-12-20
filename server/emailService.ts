@@ -9,6 +9,14 @@ const __dirname = path.dirname(__filename);
 
 export type EmailDeliveryStatus = 'pending' | 'queued' | 'sent' | 'delivered' | 'failed';
 
+export interface SecureFileLinkMeta {
+  originalName: string;
+  url: string;
+  fileId?: string;
+  size?: number;
+  deliveryMode?: 'attached' | 'secure_link';
+}
+
 export interface EmailNotificationJob {
   id: string;
   referenceId: string;
@@ -28,10 +36,19 @@ export interface EmailNotificationJob {
   providerMessageId?: string;
   lastError?: string;
   nextRetryAt?: string;
-  secureFileLinks?: Array<{ originalName: string; url: string }>;
+  secureFileLinks?: SecureFileLinkMeta[];
   createdAt: string;
   updatedAt: string;
   deliveredAt?: string;
+  adminAlertTriggered?: boolean;
+  adminAlertAt?: string;
+}
+
+export const MAX_INLINE_EMAIL_BYTES = 4 * 1024 * 1024; // 4 MB total direct attachments cap
+
+export function chooseAttachmentDeliveryMode(fileSize: number, cumulativeAttachedBytes: number): 'attached' | 'secure_link' {
+  if (!Number.isFinite(fileSize) || fileSize <= 0) return 'secure_link';
+  return cumulativeAttachedBytes + fileSize <= MAX_INLINE_EMAIL_BYTES ? 'attached' : 'secure_link';
 }
 
 export interface EmailConfigStatus {
@@ -43,7 +60,15 @@ export interface EmailConfigStatus {
   missing: string[];
 }
 
-const PRIVATE_DATA_DIR = path.resolve(__dirname, '..', '.private_data');
+function resolvePrivateDataDir(): string {
+  const configured = process.env.DATA_DIR?.trim() || process.env.STORAGE_DIR?.trim();
+  if (configured) {
+    return path.resolve(configured);
+  }
+  return path.resolve(__dirname, '..', '.private_data');
+}
+
+export const PRIVATE_DATA_DIR = resolvePrivateDataDir();
 const JOBS_FILE = path.join(PRIVATE_DATA_DIR, 'email_notifications.json');
 
 // Ephemeral fallback signing key when FILE_LINK_SECRET is not configured.
@@ -182,6 +207,16 @@ function ensureStoreDir() {
   }
 }
 
+export function isDataDirWritable(): boolean {
+  try {
+    ensureStoreDir();
+    fs.accessSync(PRIVATE_DATA_DIR, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function loadJobs(): EmailNotificationJob[] {
   ensureStoreDir();
   if (!fs.existsSync(JOBS_FILE)) return [];
@@ -201,18 +236,23 @@ function persistJobs(jobs: EmailNotificationJob[]) {
   fs.renameSync(tmpFile, JOBS_FILE);
 }
 
-export function buildNotificationSubject(job: EmailNotificationJob): string {
-  if (job.requestType === 'rfp') {
-    return `New Request for Proposal | ETC | ${job.referenceId}`;
+export function formatRequestTypeLabel(requestType: EmailNotificationJob['requestType']): string {
+  switch (requestType) {
+    case 'rfp':
+      return 'RFP';
+    case 'contact':
+      return 'Contact';
+    case 'consultation':
+      return 'Consultation';
+    case 'career':
+      return 'Career Application';
+    default:
+      return 'Inquiry';
   }
-  const labelMap: Record<EmailNotificationJob['requestType'], string> = {
-    rfp: 'Request for Proposal',
-    contact: 'Contact Inquiry',
-    consultation: 'Consultation Request',
-    career: 'Career Application',
-    inquiry: 'Client Inquiry',
-  };
-  return `New ${labelMap[job.requestType]} | ETC | ${job.referenceId}`;
+}
+
+export function buildNotificationSubject(job: EmailNotificationJob): string {
+  return `New ETC Client Request | ${formatRequestTypeLabel(job.requestType)} | ${job.referenceId}`;
 }
 
 export function buildNotificationEmailHtml(job: EmailNotificationJob): string {
@@ -220,12 +260,16 @@ export function buildNotificationEmailHtml(job: EmailNotificationJob): string {
   const linksHtml =
     job.secureFileLinks && job.secureFileLinks.length > 0
       ? `<ul style="margin:8px 0 0;padding-left:20px;">${job.secureFileLinks
-          .map(
-            (l) =>
-              `<li style="margin-bottom:6px;"><a href="${escapeHtml(l.url)}" style="color:#174A8B;text-decoration:underline;">${escapeHtml(l.originalName)}</a> (expires in 72 hours)</li>`
-          )
+          .map((l) => {
+            const sizeLabel = l.size ? ` · ${Math.max(1, Math.round(l.size / 1024))} KB` : '';
+            const modeLabel =
+              l.deliveryMode === 'attached'
+                ? 'Attached directly to this email'
+                : 'Secure expiring download link (expires in 72 hours)';
+            return `<li style="margin-bottom:6px;"><a href="${escapeHtml(l.url)}" style="color:#174A8B;text-decoration:underline;">${escapeHtml(l.originalName)}</a><span style="color:#64748B;font-size:12px;"> (${escapeHtml(modeLabel)}${escapeHtml(sizeLabel)})</span></li>`;
+          })
           .join('')}</ul>`
-      : '<span style="color:#64748B;">None attached</span>';
+      : '<span style="color:#64748B;">No attachments provided</span>';
 
   const row = (label: string, value: string) => `
     <tr>
@@ -237,28 +281,28 @@ export function buildNotificationEmailHtml(job: EmailNotificationJob): string {
   <div style="font-family:'Plus Jakarta Sans',Arial,sans-serif;background:#F5F7FA;padding:24px;color:#172033;">
     <div style="max-width:660px;margin:0 auto;background:#FFFFFF;border:1px solid #CBD5E1;">
       <div style="background:#0B1F3A;color:#FFFFFF;padding:24px 28px;">
-        <p style="margin:0 0 6px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#93C5FD;">ETC — Egyptian For Consultations</p>
-        <h1 style="margin:0;font-size:20px;font-weight:600;">${escapeHtml(buildNotificationSubject(job))}</h1>
+        <p style="margin:0 0 6px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#93C5FD;">ETC — Egyptian For Consultations · Established 2009</p>
+        <h1 style="margin:0;font-size:20px;font-weight:600;">ETC – New Client Request</h1>
       </div>
       <div style="padding:24px 28px;">
         <table style="width:100%;border-collapse:collapse;border:1px solid #E2E8F0;">
-          ${row('Request ID', job.referenceId)}
-          ${row('Request Type', job.requestType.toUpperCase())}
-          ${row('Status', job.status.toUpperCase())}
+          ${row('Request Reference', job.referenceId)}
+          ${row('Request Type', formatRequestTypeLabel(job.requestType))}
+          ${row('Request Status', 'NEW')}
+          ${row('Client Name', job.customerName)}
+          ${row('Company', job.companyName || '—')}
+          ${row('Email', job.customerEmail)}
+          ${row('Phone', job.phoneNumber || '—')}
+          ${row('Requested Service', job.serviceTitle || 'General Inquiry')}
           ${row('Submission Date', cairoTime)}
           ${row('Language', job.locale === 'ar' ? 'Arabic (AR)' : 'English (EN)')}
-          ${row('Customer Name', job.customerName)}
-          ${row('Company Name', job.companyName || '—')}
-          ${row('Customer Email', job.customerEmail)}
-          ${row('Phone Number', job.phoneNumber || '—')}
-          ${row('Requested Service', job.serviceTitle || 'General Inquiry')}
         </table>
         <div style="margin-top:20px;">
           <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#0B1F3A;text-transform:uppercase;letter-spacing:0.04em;">Request Details</p>
           <div style="background:#F5F7FA;border:1px solid #E2E8F0;padding:14px;font-size:13px;line-height:1.65;white-space:pre-wrap;direction:${job.locale === 'ar' ? 'rtl' : 'ltr'};">${escapeHtml(job.projectDetails)}</div>
         </div>
         <div style="margin-top:20px;">
-          <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#0B1F3A;text-transform:uppercase;letter-spacing:0.04em;">Uploaded Documents (Secure Expiring Links)</p>
+          <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#0B1F3A;text-transform:uppercase;letter-spacing:0.04em;">Attachments</p>
           <div style="font-size:13px;">${linksHtml}</div>
         </div>
       </div>
@@ -274,24 +318,32 @@ export function buildNotificationEmailText(job: EmailNotificationJob): string {
   const cairoTime = formatCairoTimestamp(job.createdAt);
   const links =
     job.secureFileLinks && job.secureFileLinks.length > 0
-      ? job.secureFileLinks.map((l) => `- ${l.originalName}: ${l.url}`).join('\n')
-      : 'None attached';
+      ? job.secureFileLinks
+          .map((l) => {
+            const mode = l.deliveryMode === 'attached' ? 'Attached' : 'Secure link (72h)';
+            return `- ${l.originalName} [${mode}]: ${l.url}`;
+          })
+          .join('\n')
+      : 'No attachments provided';
   return [
+    'ETC – New Client Request',
     buildNotificationSubject(job),
-    `Request ID: ${job.referenceId}`,
-    `Request Type: ${job.requestType.toUpperCase()}`,
+    '',
+    `Request Reference: ${job.referenceId}`,
+    `Request Type: ${formatRequestTypeLabel(job.requestType)}`,
+    'Request Status: NEW',
+    `Client Name: ${job.customerName}`,
+    `Company: ${job.companyName || '—'}`,
+    `Email: ${job.customerEmail}`,
+    `Phone: ${job.phoneNumber || '—'}`,
+    `Requested Service: ${job.serviceTitle || 'General Inquiry'}`,
     `Submission Date: ${cairoTime}`,
     `Language: ${job.locale}`,
-    `Customer Name: ${job.customerName}`,
-    `Company Name: ${job.companyName || '—'}`,
-    `Customer Email: ${job.customerEmail}`,
-    `Phone Number: ${job.phoneNumber || '—'}`,
-    `Requested Service: ${job.serviceTitle || 'General Inquiry'}`,
     '',
     'Request Details:',
     job.projectDetails,
     '',
-    'Uploaded Documents (Secure Expiring Links):',
+    'Attachments:',
     links,
     '',
     '---',
@@ -311,6 +363,48 @@ function scheduleRetry(jobId: string, delayMs: number) {
   pendingTimers.set(jobId, timer);
 }
 
+const UUID_FILE_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function loadResendAttachments(
+  secureFileLinks: SecureFileLinkMeta[] | undefined,
+  uploadDir?: string
+): Array<{ filename: string; content: Buffer }> {
+  if (!secureFileLinks || !secureFileLinks.length || !uploadDir) return [];
+  const resolvedBase = path.resolve(uploadDir);
+  if (!fs.existsSync(resolvedBase)) return [];
+
+  const files = fs.readdirSync(resolvedBase);
+  const result: Array<{ filename: string; content: Buffer }> = [];
+  let cumulativeBytes = 0;
+
+  for (const link of secureFileLinks) {
+    if (link.deliveryMode !== 'attached' || !link.fileId || !UUID_FILE_REGEX.test(link.fileId)) {
+      continue;
+    }
+    const match = files.find((name) => name.startsWith(`${link.fileId}.`));
+    if (!match) continue;
+    const target = path.resolve(resolvedBase, match);
+    if (!target.startsWith(resolvedBase + path.sep)) continue;
+    try {
+      const stat = fs.statSync(target);
+      if (cumulativeBytes + stat.size > MAX_INLINE_EMAIL_BYTES) continue;
+      result.push({
+        filename: link.originalName,
+        content: fs.readFileSync(target),
+      });
+      cumulativeBytes += stat.size;
+    } catch {
+      // Skip unreadable file; expiring secure link remains included in email body
+    }
+  }
+  return result;
+}
+
+let configuredUploadDir = '';
+export function setUploadDirForEmailAttachments(dir: string) {
+  configuredUploadDir = dir;
+}
+
 export async function attemptSendJob(jobId: string): Promise<EmailNotificationJob | null> {
   const jobs = loadJobs();
   const idx = jobs.findIndex((j) => j.id === jobId);
@@ -319,7 +413,8 @@ export async function attemptSendJob(jobId: string): Promise<EmailNotificationJo
 
   const config = getEmailConfigStatus();
   if (!config.resendConfigured || !config.senderConfigured) {
-    job.status = 'failed';
+    // Keep job pending (never discard or claim delivered) while provider credentials are missing
+    job.status = 'pending';
     job.lastError = `Resend email delivery is not configured yet. Missing: ${config.missing.join(', ')}.`;
     job.updatedAt = new Date().toISOString();
     jobs[idx] = job;
@@ -336,6 +431,7 @@ export async function attemptSendJob(jobId: string): Promise<EmailNotificationJo
   const apiKey = process.env.RESEND_API_KEY!.trim();
   const fromAddress = process.env.ETC_EMAIL_FROM!.trim();
   const replyTo = process.env.ETC_EMAIL_REPLY_TO?.trim() || job.customerEmail;
+  const inlineAttachments = loadResendAttachments(job.secureFileLinks, configuredUploadDir);
 
   try {
     const resend = new Resend(apiKey);
@@ -347,9 +443,10 @@ export async function attemptSendJob(jobId: string): Promise<EmailNotificationJo
         subject: buildNotificationSubject(job),
         html: buildNotificationEmailHtml(job),
         text: buildNotificationEmailText(job),
+        ...(inlineAttachments.length > 0 ? { attachments: inlineAttachments } : {}),
       },
       {
-        idempotencyKey: `${job.idempotencyKey}-attempt-${Math.min(job.attempts, 1)}`,
+        idempotencyKey: `etc-notif-${job.idempotencyKey}`,
       }
     );
 
@@ -359,13 +456,17 @@ export async function attemptSendJob(jobId: string): Promise<EmailNotificationJo
 
     if (response.error) {
       const errMsg = response.error.message || 'Resend rejected the email request.';
+      const nowIso = new Date().toISOString();
       freshJobs[freshIdx].status = 'failed';
       freshJobs[freshIdx].lastError = errMsg;
-      freshJobs[freshIdx].updatedAt = new Date().toISOString();
+      freshJobs[freshIdx].updatedAt = nowIso;
       if (freshJobs[freshIdx].attempts < freshJobs[freshIdx].maxAttempts) {
         const delay = computeBackoffMs(freshJobs[freshIdx].attempts);
         freshJobs[freshIdx].nextRetryAt = new Date(Date.now() + delay).toISOString();
         scheduleRetry(jobId, delay);
+      } else {
+        freshJobs[freshIdx].adminAlertTriggered = true;
+        freshJobs[freshIdx].adminAlertAt = nowIso;
       }
       persistJobs(freshJobs);
       return freshJobs[freshIdx];
@@ -375,6 +476,7 @@ export async function attemptSendJob(jobId: string): Promise<EmailNotificationJo
     freshJobs[freshIdx].providerMessageId = response.data?.id || undefined;
     freshJobs[freshIdx].lastError = undefined;
     freshJobs[freshIdx].nextRetryAt = undefined;
+    freshJobs[freshIdx].adminAlertTriggered = false;
     freshJobs[freshIdx].updatedAt = new Date().toISOString();
     persistJobs(freshJobs);
     return freshJobs[freshIdx];
@@ -383,13 +485,17 @@ export async function attemptSendJob(jobId: string): Promise<EmailNotificationJo
     const freshJobs = loadJobs();
     const freshIdx = freshJobs.findIndex((j) => j.id === jobId);
     if (freshIdx === -1) return job;
+    const nowIso = new Date().toISOString();
     freshJobs[freshIdx].status = 'failed';
     freshJobs[freshIdx].lastError = message;
-    freshJobs[freshIdx].updatedAt = new Date().toISOString();
+    freshJobs[freshIdx].updatedAt = nowIso;
     if (freshJobs[freshIdx].attempts < freshJobs[freshIdx].maxAttempts) {
       const delay = computeBackoffMs(freshJobs[freshIdx].attempts);
       freshJobs[freshIdx].nextRetryAt = new Date(Date.now() + delay).toISOString();
       scheduleRetry(jobId, delay);
+    } else {
+      freshJobs[freshIdx].adminAlertTriggered = true;
+      freshJobs[freshIdx].adminAlertAt = nowIso;
     }
     persistJobs(freshJobs);
     return freshJobs[freshIdx];
@@ -407,7 +513,7 @@ export async function enqueueAndSendNotification(input: {
   serviceTitle?: string;
   projectDetails: string;
   locale: 'en' | 'ar';
-  secureFileLinks?: Array<{ originalName: string; url: string }>;
+  secureFileLinks?: SecureFileLinkMeta[];
 }): Promise<{ job: EmailNotificationJob; duplicate: boolean; config: EmailConfigStatus }> {
   const jobs = loadJobs();
   const existing = jobs.find((j) => j.idempotencyKey === input.idempotencyKey);
@@ -482,5 +588,89 @@ export function resumePendingRetries() {
       const remaining = new Date(job.nextRetryAt).getTime() - Date.now();
       scheduleRetry(job.id, Math.max(remaining, 1_500));
     }
+  }
+}
+
+export async function sendCustomerReply(input: {
+  referenceId: string;
+  idempotencyKey: string;
+  to: string;
+  customerName: string;
+  subject: string;
+  body: string;
+  locale: 'en' | 'ar';
+}): Promise<{
+  status: EmailDeliveryStatus;
+  providerMessageId?: string;
+  lastError?: string;
+  configured: boolean;
+}> {
+  const config = getEmailConfigStatus();
+  if (!config.resendConfigured || !config.senderConfigured) {
+    return {
+      status: 'failed',
+      lastError: `Email delivery is not configured yet. Missing: ${config.missing.join(', ')}.`,
+      configured: false,
+    };
+  }
+
+  const apiKey = process.env.RESEND_API_KEY!.trim();
+  const fromAddress = process.env.ETC_EMAIL_FROM!.trim();
+  const replyTo = process.env.ETC_EMAIL_REPLY_TO?.trim() || 'etc@etc-et.com';
+  const dir = input.locale === 'ar' ? 'rtl' : 'ltr';
+
+  const html = `
+  <div style="font-family:'Plus Jakarta Sans',Arial,sans-serif;background:#F5F7FA;padding:24px;color:#172033;direction:${dir};">
+    <div style="max-width:640px;margin:0 auto;background:#FFFFFF;border:1px solid #CBD5E1;">
+      <div style="background:#0B1F3A;color:#FFFFFF;padding:20px 24px;">
+        <p style="margin:0 0 4px;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:#93C5FD;">ETC — Egyptian For Consultations</p>
+        <h1 style="margin:0;font-size:17px;font-weight:600;">${escapeHtml(input.subject)}</h1>
+      </div>
+      <div style="padding:24px;font-size:14px;line-height:1.7;white-space:pre-wrap;">${escapeHtml(input.body)}</div>
+      <div style="background:#F5F7FA;padding:14px 24px;border-top:1px solid #E2E8F0;font-size:12px;color:#475569;">
+        <p style="margin:0;">Reference: ${escapeHtml(input.referenceId)}</p>
+        <p style="margin:4px 0 0;">ETC (المصرية للاستشارات) · 01004549800 · 01027766844 · etc@etc-et.com</p>
+      </div>
+    </div>
+  </div>`;
+
+  const text = `${input.body}\n\n---\nReference: ${input.referenceId}\nETC (Egyptian For Consultations)\n01004549800 | 01027766844 | etc@etc-et.com`;
+
+  try {
+    const resend = new Resend(apiKey);
+    const response = await resend.emails.send(
+      {
+        from: fromAddress,
+        to: [input.to],
+        replyTo: [replyTo],
+        subject: input.subject,
+        html,
+        text,
+      },
+      {
+        idempotencyKey: `reply-${input.idempotencyKey}`,
+      }
+    );
+
+    if (response.error) {
+      return {
+        status: 'failed',
+        lastError: response.error.message || 'Email provider rejected the reply.',
+        configured: true,
+      };
+    }
+
+    // Honest status: 'sent' means provider accepted the message; 'delivered' requires verified webhook
+    return {
+      status: 'sent',
+      providerMessageId: response.data?.id || undefined,
+      configured: true,
+    };
+  } catch (err) {
+    return {
+      status: 'failed',
+      lastError: err instanceof Error ? err.message : 'Unexpected email transport error.',
+      configured: true,
+    };
   }
 }

@@ -7,9 +7,35 @@ import { SafeImage } from '../components/SafeImage';
 import { SeoHead } from '../components/SeoHead';
 import { LeadershipSection } from '../components/LeadershipSection';
 import { ContactCardsSection } from '../components/ContactCardsSection';
+import { EditableRegion } from '../components/EditableRegion';
+import { resolveSiteContentImage, resolveSiteContentValue } from '../utils/cmsHelpers';
+import { getCategoryMeta } from '../utils/articleHelpers';
 
 export function HomePage() {
-  const { locale, t, navigate, services, siteSettings } = useApp();
+  const {
+    locale,
+    t,
+    navigate,
+    services,
+    siteSettings,
+    publishedArticles,
+    cmsContent,
+    isAuthenticatedAdmin,
+    previewDraftMode,
+  } = useApp();
+  const isPreview = isAuthenticatedAdmin && previewDraftMode;
+  const heroBgSrc = resolveSiteContentImage(cmsContent, 'hero_image', HERO_VISUALS.heroMain, isPreview);
+  const bannerBlock = cmsContent.announcement_banner;
+  const showBanner = Boolean(
+    bannerBlock &&
+      bannerBlock.enabled &&
+      (bannerBlock.status === 'published' || isPreview) &&
+      resolveSiteContentValue(cmsContent, 'announcement_banner', locale, '', isPreview).trim().length > 0
+  );
+  const pinnedArticles = publishedArticles
+    .filter((a) => a.status === 'published')
+    .sort((a, b) => Number(Boolean(b.pinnedToHome)) - Number(Boolean(a.pinnedToHome)))
+    .slice(0, 3);
   const establishedYear = siteSettings.establishedYear || '2009';
   const establishedBadge =
     locale === 'ar'
@@ -45,11 +71,19 @@ export function HomePage() {
         description={t.hero.subheadline}
       />
 
+      {showBanner && (
+        <div className="bg-[#174A8B] text-white border-b border-white/15">
+          <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-2.5 text-center text-xs sm:text-sm font-medium">
+            <EditableRegion contentKey="announcement_banner" fallback="" multiline />
+          </div>
+        </div>
+      )}
+
       {/* SECTION 1: Cinematic Corporate Hero */}
       <section className="relative bg-[#0B1F3A] text-white overflow-hidden">
         <div className="absolute inset-0">
           <SafeImage
-            src={HERO_VISUALS.heroMain}
+            src={heroBgSrc}
             alt={locale === 'ar' ? 'أفق مالي ومعماري حديث' : 'Modern international financial district skyline at twilight'}
             priority
             className="w-full h-full object-cover object-center"
@@ -66,13 +100,13 @@ export function HomePage() {
               {establishedBadge}
             </p>
             <p className="text-xs font-medium text-slate-300/90 mb-4 tracking-wide">
-              {t.hero.kicker}
+              <EditableRegion contentKey="hero_kicker" fallback={t.hero.kicker} />
             </p>
             <h1 className="heading-balance text-[clamp(2.25rem,4.4vw,3.9rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-white mb-6">
-              {t.hero.headline}
+              <EditableRegion contentKey="hero_headline" fallback={t.hero.headline} />
             </h1>
             <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-xl mb-10">
-              {t.hero.subheadline}
+              <EditableRegion contentKey="hero_subheadline" fallback={t.hero.subheadline} multiline />
             </p>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
               <button
@@ -102,10 +136,10 @@ export function HomePage() {
             <div className="lg:col-span-7">
               <p className="text-sm font-medium text-[#174A8B] mb-3">{t.home.introKicker}</p>
               <h2 className="heading-balance text-[clamp(1.75rem,3vw,2.65rem)] font-semibold leading-[1.18] tracking-[-0.015em] text-[#0B1F3A] mb-6">
-                {t.home.introTitle}
+                <EditableRegion contentKey="home_intro_title" fallback={t.home.introTitle} />
               </h2>
               <p className="text-[16px] text-slate-600 leading-[1.72] max-w-2xl mb-7">
-                {t.home.introBody}
+                <EditableRegion contentKey="home_intro_body" fallback={t.home.introBody} multiline />
               </p>
               <button
                 type="button"
@@ -461,28 +495,82 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* SECTION 8: Insights & Perspectives (Honest Empty State) */}
+      {/* SECTION 8: Tax Knowledge Center (Dynamic Pinned Articles or Honest Empty State) */}
       <section className="bg-[#F5F7FA] py-20 border-b border-slate-200">
-        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-5">
-            <p className="text-sm font-medium text-[#174A8B] mb-2">{t.home.insightsKicker}</p>
-            <h2 className="text-[clamp(1.75rem,3vw,2.35rem)] font-semibold text-[#0B1F3A] leading-tight">
-              {t.home.insightsTitle}
-            </h2>
-          </div>
-          <div className="lg:col-span-7 bg-white border border-slate-200 p-8">
-            <p className="text-sm text-slate-600 leading-relaxed mb-5">
-              {t.home.insightsEmpty}
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/insights')}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#174A8B] hover:text-[#0B1F3A] cursor-pointer"
-            >
-              <span>{t.home.insightsCta}</span>
-              <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-            </button>
-          </div>
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
+          {pinnedArticles.length > 0 ? (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+                <div>
+                  <p className="text-sm font-medium text-[#5B21B6] mb-2">{t.home.insightsKicker}</p>
+                  <h2 className="text-[clamp(1.75rem,3vw,2.35rem)] font-semibold text-[#0B1F3A] leading-tight">
+                    {t.home.insightsTitle}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/insights')}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#174A8B] hover:text-[#0B1F3A] cursor-pointer whitespace-nowrap"
+                >
+                  <span>{t.home.insightsCta}</span>
+                  <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {pinnedArticles.map((art) => (
+                  <a
+                    key={art.slug}
+                    href={`/insights/${art.slug}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(`/insights/${art.slug}`);
+                    }}
+                    className="bg-white border border-slate-200 p-6 hover:border-[#174A8B] transition-colors flex flex-col justify-between"
+                  >
+                    <div>
+                      <p className="text-[11px] font-semibold text-[#5B21B6] mb-2">
+                        {locale === 'ar'
+                          ? getCategoryMeta(art.category).shortAr
+                          : getCategoryMeta(art.category).shortEn}
+                      </p>
+                      <h3 className="text-base font-semibold text-[#0B1F3A] leading-snug mb-2">
+                        {locale === 'ar' ? art.titleAr : art.titleEn}
+                      </h3>
+                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                        {locale === 'ar' ? art.excerptAr : art.excerptEn}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#174A8B] mt-4">
+                      {locale === 'ar' ? 'قراءة المقال' : 'Read Article'}
+                      <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              <div className="lg:col-span-5">
+                <p className="text-sm font-medium text-[#174A8B] mb-2">{t.home.insightsKicker}</p>
+                <h2 className="text-[clamp(1.75rem,3vw,2.35rem)] font-semibold text-[#0B1F3A] leading-tight">
+                  {t.home.insightsTitle}
+                </h2>
+              </div>
+              <div className="lg:col-span-7 bg-white border border-slate-200 p-8">
+                <p className="text-sm text-slate-600 leading-relaxed mb-5">
+                  {t.home.insightsEmpty}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/insights')}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#174A8B] hover:text-[#0B1F3A] cursor-pointer"
+                >
+                  <span>{t.home.insightsCta}</span>
+                  <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

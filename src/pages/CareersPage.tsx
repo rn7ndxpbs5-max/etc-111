@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { fetchPublishedJobOpenings, submitJobApplication } from '../firebase/repository';
+import {
+  createFirestoreNotificationJob,
+  fetchPublishedJobOpenings,
+  submitJobApplication,
+} from '../firebase/repository';
 import type { JobOpeningRecord } from '../types/domain';
 import { generateIdempotencyKey, generateReferenceId, validateUploadFile } from '../utils/validation';
-import { triggerEmailNotification } from '../utils/emailClient';
+import { triggerEmailNotification, type NotificationTriggerResult } from '../utils/emailClient';
 import { SeoHead } from '../components/SeoHead';
 
 export function CareersPage() {
@@ -21,6 +25,8 @@ export function CareersPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [confirmationRef, setConfirmationRef] = useState('');
+  const [emailResult, setEmailResult] = useState<NotificationTriggerResult | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -83,6 +89,8 @@ export function CareersPage() {
     }
     setSubmitting(true);
     try {
+      const referenceId = generateReferenceId('CAR');
+      const idempotencyKey = generateIdempotencyKey();
       await submitJobApplication({
         openingId: activeOpening.id,
         openingTitle: activeOpening.titleEn,
@@ -92,6 +100,13 @@ export function CareersPage() {
         coverNote: coverNote.trim(),
         cvFileMeta,
       });
+      await createFirestoreNotificationJob({
+        referenceId,
+        idempotencyKey,
+        requestType: 'career',
+        serviceTitle: `Career Application: ${activeOpening.titleEn}`,
+        locale,
+      });
 
       const parsedAttachments: Array<{ fileId: string; originalName: string }> = [];
       if (cvFileMeta.includes(':')) {
@@ -100,9 +115,9 @@ export function CareersPage() {
         const orig = cvFileMeta.slice(sep + 1);
         if (fid && orig) parsedAttachments.push({ fileId: fid, originalName: orig });
       }
-      void triggerEmailNotification({
-        referenceId: generateReferenceId('CAR'),
-        idempotencyKey: generateIdempotencyKey(),
+      const notify = await triggerEmailNotification({
+        referenceId,
+        idempotencyKey,
         requestType: 'career',
         customerName: fullName.trim(),
         customerEmail: email.trim(),
@@ -113,6 +128,8 @@ export function CareersPage() {
         attachments: parsedAttachments,
       });
 
+      setConfirmationRef(referenceId);
+      setEmailResult(notify);
       setSuccess(true);
       setFullName('');
       setEmail('');
@@ -201,9 +218,30 @@ export function CareersPage() {
                 </p>
 
                 {success ? (
-                  <p className="text-sm text-[#0B1F3A] bg-white border border-slate-200 p-4">
-                    {t.careers.appSuccess}
-                  </p>
+                  <div className="bg-white border border-slate-200 p-4 space-y-2.5 text-sm text-[#0B1F3A]">
+                    <p className="font-semibold">{t.rfp.successTitle}</p>
+                    {confirmationRef && (
+                      <p className="font-mono text-xs font-semibold text-[#174A8B]">
+                        {t.rfp.referenceLabel}: {confirmationRef}
+                      </p>
+                    )}
+                    <p className="text-xs text-slate-600">{t.rfp.successBody}</p>
+                    {emailResult && (
+                      <p
+                        className={`text-xs border px-3 py-2 leading-relaxed ${
+                          emailResult.status === 'sent' || emailResult.status === 'delivered'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                            : 'border-amber-200 bg-amber-50 text-amber-900'
+                        }`}
+                      >
+                        {emailResult.status === 'sent' || emailResult.status === 'delivered'
+                          ? t.rfp.emailStatusSent
+                          : !emailResult.configured
+                            ? t.rfp.emailStatusUnconfigured
+                            : t.rfp.emailStatusFailed}
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   <form onSubmit={handleApply} className="space-y-4">
                     <div>

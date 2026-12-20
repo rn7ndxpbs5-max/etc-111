@@ -160,7 +160,7 @@ service cloud.firestore {
         && isValidString(data.referenceId, 4, 64)
         && data.referenceId.matches('^[A-Z0-9\\-]+$')
         && isValidId(data.idempotencyKey)
-        && data.status in ['new', 'in_review', 'proposal_sent', 'closed']
+        && data.status in ['new', 'in_review', 'proposal_sent', 'responded', 'completed', 'closed']
         && isValidString(data.firstName, 1, 100)
         && isValidString(data.lastName, 1, 100)
         && isValidEmail(data.businessEmail)
@@ -209,21 +209,74 @@ service cloud.firestore {
     function isValidArticle(data) {
       return data.keys().hasAll(['slug', 'category', 'status', 'featured', 'titleEn', 'titleAr', 'updatedAt'])
         && data.keys().hasOnly([
-          'slug', 'category', 'status', 'featured', 'titleEn', 'titleAr',
-          'excerptEn', 'excerptAr', 'bodyEn', 'bodyAr', 'authorName', 'publishedAt', 'updatedAt'
+          'slug', 'category', 'status', 'contentType', 'featured', 'pinnedToHome',
+          'titleEn', 'titleAr', 'excerptEn', 'excerptAr', 'bodyEn', 'bodyAr',
+          'implicationsEn', 'implicationsAr', 'complianceNotesEn', 'complianceNotesAr',
+          'legislationRefEn', 'legislationRefAr', 'sourceName', 'sourceUrl',
+          'sourcePublicationDate', 'effectiveDate', 'additionalSources',
+          'authorName', 'imageUrl', 'relatedServices', 'relatedArticles',
+          'readingTimeMin', 'needsAmendmentReview', 'reviewFlagReason',
+          'lastVerifiedAt', 'publishedAt', 'updatedAt'
         ])
         && isValidSlug(data.slug)
-        && data.category in ['tax_updates', 'international_taxation', 'business_advisory', 'regulatory_developments', 'financial_insights']
-        && data.status in ['draft', 'published', 'archived']
+        && data.category in [
+          'egyptian_tax_updates', 'corporate_income_tax', 'value_added_tax',
+          'electronic_invoicing', 'electronic_receipts', 'international_taxation',
+          'transfer_pricing', 'double_taxation_treaties', 'tax_compliance',
+          'tax_audits_disputes', 'payroll_withholding', 'tax_planning',
+          'tax_legislation', 'financial_accounting_insights',
+          'tax_updates', 'business_advisory', 'regulatory_developments', 'financial_insights'
+        ]
+        && data.status in ['draft', 'source_verification_required', 'pending_review', 'approved', 'published', 'archived']
+        && (!('contentType' in data) || data.contentType in ['official_update', 'etc_analysis'])
         && data.featured is bool
-        && isValidString(data.titleEn, 1, 200)
-        && isValidString(data.titleAr, 1, 200)
-        && isOptionalString(data, 'excerptEn', 500)
-        && isOptionalString(data, 'excerptAr', 500)
-        && isOptionalString(data, 'bodyEn', 20000)
-        && isOptionalString(data, 'bodyAr', 20000)
+        && (!('pinnedToHome' in data) || data.pinnedToHome is bool)
+        && isValidString(data.titleEn, 1, 240)
+        && isValidString(data.titleAr, 1, 240)
+        && isOptionalString(data, 'excerptEn', 800)
+        && isOptionalString(data, 'excerptAr', 800)
+        && isOptionalString(data, 'bodyEn', 40000)
+        && isOptionalString(data, 'bodyAr', 40000)
+        && isOptionalString(data, 'implicationsEn', 8000)
+        && isOptionalString(data, 'implicationsAr', 8000)
+        && isOptionalString(data, 'complianceNotesEn', 8000)
+        && isOptionalString(data, 'complianceNotesAr', 8000)
+        && isOptionalString(data, 'legislationRefEn', 1000)
+        && isOptionalString(data, 'legislationRefAr', 1000)
+        && isOptionalString(data, 'sourceName', 200)
+        && isOptionalString(data, 'sourceUrl', 600)
+        && isOptionalString(data, 'sourcePublicationDate', 40)
+        && isOptionalString(data, 'effectiveDate', 40)
+        && (!('additionalSources' in data) || (data.additionalSources is list && data.additionalSources.size() <= 12))
         && isOptionalString(data, 'authorName', 120)
+        && isOptionalString(data, 'imageUrl', 600)
+        && isBoundedStringArray(data, 'relatedServices', 12)
+        && isBoundedStringArray(data, 'relatedArticles', 12)
+        && (!('readingTimeMin' in data) || (data.readingTimeMin is number && data.readingTimeMin >= 1 && data.readingTimeMin <= 60))
+        && (!('needsAmendmentReview' in data) || data.needsAmendmentReview is bool)
+        && isOptionalString(data, 'reviewFlagReason', 500)
+        && isOptionalString(data, 'lastVerifiedAt', 40)
         && isOptionalString(data, 'publishedAt', 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['key', 'status', 'valueEn', 'valueAr', 'updatedAt'])
+        && data.keys().hasOnly([
+          'key', 'status', 'valueEn', 'valueAr', 'draftEn', 'draftAr',
+          'imageUrl', 'draftImageUrl', 'enabled', 'versions', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.key)
+        && data.status in ['draft', 'published']
+        && isValidString(data.valueEn, 0, 4000)
+        && isValidString(data.valueAr, 0, 4000)
+        && isOptionalString(data, 'draftEn', 4000)
+        && isOptionalString(data, 'draftAr', 4000)
+        && isOptionalString(data, 'imageUrl', 600)
+        && isOptionalString(data, 'draftImageUrl', 600)
+        && (!('enabled' in data) || data.enabled is bool)
+        && (!('versions' in data) || (data.versions is list && data.versions.size() <= 10))
+        && isOptionalString(data, 'updatedBy', 128)
         && isValidString(data.updatedAt, 10, 40);
     }
 
@@ -289,6 +342,29 @@ service cloud.firestore {
         && isOptionalString(data, 'officeAddressAr', 300)
         && isOptionalString(data, 'logoUrl', 500)
         && isOptionalString(data, 'linkedInUrl', 300)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidEmailNotification(data) {
+      return data.keys().hasAll([
+          'referenceId', 'idempotencyKey', 'requestType', 'recipient', 'status', 'attempts', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'referenceId', 'idempotencyKey', 'requestType', 'serviceTitle', 'recipient',
+          'status', 'attempts', 'providerMessageId', 'lastError', 'locale', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.referenceId, 4, 64)
+        && data.referenceId.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.idempotencyKey)
+        && data.requestType in ['rfp', 'contact', 'consultation', 'career', 'inquiry']
+        && isOptionalString(data, 'serviceTitle', 200)
+        && isValidEmail(data.recipient)
+        && data.status in ['pending', 'queued', 'sent', 'delivered', 'failed']
+        && data.attempts is number && data.attempts >= 0 && data.attempts <= 20
+        && isOptionalString(data, 'providerMessageId', 128)
+        && isOptionalString(data, 'lastError', 500)
+        && (!('locale' in data) || data.locale in ['en', 'ar'])
+        && isValidString(data.createdAt, 10, 40)
         && isValidString(data.updatedAt, 10, 40);
     }
 
@@ -380,8 +456,14 @@ service cloud.firestore {
         && isContentEditor()
         && isValidArticle(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'slug', 'category', 'status', 'featured', 'titleEn', 'titleAr',
-          'excerptEn', 'excerptAr', 'bodyEn', 'bodyAr', 'authorName', 'publishedAt', 'updatedAt'
+          'slug', 'category', 'status', 'contentType', 'featured', 'pinnedToHome',
+          'titleEn', 'titleAr', 'excerptEn', 'excerptAr', 'bodyEn', 'bodyAr',
+          'implicationsEn', 'implicationsAr', 'complianceNotesEn', 'complianceNotesAr',
+          'legislationRefEn', 'legislationRefAr', 'sourceName', 'sourceUrl',
+          'sourcePublicationDate', 'effectiveDate', 'additionalSources',
+          'authorName', 'imageUrl', 'relatedServices', 'relatedArticles',
+          'readingTimeMin', 'needsAmendmentReview', 'reviewFlagReason',
+          'lastVerifiedAt', 'publishedAt', 'updatedAt'
         ]);
       allow delete: if isValidId(articleId) && isAdmin();
     }
@@ -420,6 +502,42 @@ service cloud.firestore {
         && settingId == 'primary'
         && isAdmin()
         && isValidSiteSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Editable bilingual website content blocks — public sees only published blocks
+    match /site_content/{contentKey} {
+      allow get: if isValidId(contentKey) && (existing().status == 'published' || isStaffViewer());
+      allow list: if resource.data.status == 'published' || isStaffViewer();
+      allow create: if isValidId(contentKey) && isContentEditor() && isValidSiteContent(incoming());
+      allow update: if isValidId(contentKey)
+        && isContentEditor()
+        && isValidSiteContent(incoming())
+        && incoming().key == existing().key
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'valueEn', 'valueAr', 'draftEn', 'draftAr',
+          'imageUrl', 'draftImageUrl', 'enabled', 'versions', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(contentKey) && isAdmin();
+    }
+
+    // Durable email notification tracking records (public create-only as pending; no public read/list/update/delete)
+    match /email_notifications/{jobId} {
+      allow get: if isValidId(jobId) && isRequestManager();
+      allow list: if isRequestManager();
+      allow create: if isValidId(jobId)
+        && isValidEmailNotification(incoming())
+        && incoming().status == 'pending'
+        && incoming().attempts == 0
+        && incoming().recipient == 'etc@etc-et.com';
+      allow update: if isValidId(jobId)
+        && isRequestManager()
+        && isValidEmailNotification(incoming())
+        && incoming().referenceId == existing().referenceId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().recipient == existing().recipient
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'attempts', 'providerMessageId', 'lastError', 'updatedAt']);
       allow delete: if false;
     }
 

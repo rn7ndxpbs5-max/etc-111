@@ -1,11 +1,16 @@
+import { ExternalLink, MapPin } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { COMPANY_PROFILE, HERO_VISUALS } from '../data/companyProfile';
+import { getOfficeAddress, toGoogleMapsSearchHref } from '../utils/address';
 import { SafeImage } from '../components/SafeImage';
 import { SeoHead } from '../components/SeoHead';
 import { LeadershipSection } from '../components/LeadershipSection';
+import { EditableRegion } from '../components/EditableRegion';
 
 export function AboutPage() {
   const { locale, t, navigate, siteSettings } = useApp();
+  const officeAddress = getOfficeAddress(locale, siteSettings);
+  const mapsSearchHref = toGoogleMapsSearchHref(officeAddress);
   const displayLegalName =
     locale === 'ar'
       ? siteSettings.legalNameAr || COMPANY_PROFILE.legalName.ar
@@ -54,7 +59,11 @@ export function AboutPage() {
               {t.about.overviewHeading}
             </h3>
             <p className="text-[15px] text-slate-700 leading-relaxed mb-3">
-              {COMPANY_PROFILE.aboutUs[locale]}
+              <EditableRegion
+                contentKey="about_overview"
+                fallback={COMPANY_PROFILE.aboutUs[locale]}
+                multiline
+              />
             </p>
             <p className="text-sm text-slate-600 leading-relaxed">
               {COMPANY_PROFILE.parentAffiliationNote[locale]}
@@ -84,6 +93,25 @@ export function AboutPage() {
               className="w-full h-full object-cover"
             />
           </div>
+          <div className="bg-[#F5F7FA] border border-slate-200 p-6 space-y-2.5">
+            <p className="text-xs font-medium text-[#174A8B] uppercase tracking-[0.06em]">
+              {t.contact.address}
+            </p>
+            <p className="flex items-start gap-2 text-sm font-medium text-[#0B1F3A] leading-relaxed">
+              <MapPin className="w-4 h-4 text-[#174A8B] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{officeAddress}</span>
+            </p>
+            <a
+              href={mapsSearchHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t.contact.mapsSearchAria}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#174A8B] hover:text-[#0B1F3A] underline underline-offset-4 ps-6"
+            >
+              <span>{t.contact.openInMaps}</span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </a>
+          </div>
           <p className="text-xs text-slate-500 leading-relaxed">
             {COMPANY_PROFILE.sourceAttribution[locale]}
           </p>
@@ -93,7 +121,7 @@ export function AboutPage() {
       {/* Leadership (Owner & General Manager) */}
       <LeadershipSection />
 
-      {/* Vision (Historical Target) & Mission */}
+      {/* Vision 2030 & Mission */}
       <section className="bg-white border-b border-slate-200 py-20">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 grid grid-cols-1 md:grid-cols-2 gap-10">
           <div className="bg-white border border-slate-200 p-8 sm:p-10">
@@ -104,7 +132,11 @@ export function AboutPage() {
               {t.about.visionHeading}
             </h2>
             <p className="text-[16px] text-slate-700 leading-relaxed">
-              {COMPANY_PROFILE.vision.text[locale]}
+              <EditableRegion
+                contentKey="about_vision"
+                fallback={COMPANY_PROFILE.vision.text[locale]}
+                multiline
+              />
             </p>
           </div>
 
@@ -116,7 +148,11 @@ export function AboutPage() {
               {t.about.missionHeading}
             </h2>
             <p className="text-[16px] text-slate-700 leading-relaxed">
-              {COMPANY_PROFILE.mission[locale]}
+              <EditableRegion
+                contentKey="about_mission"
+                fallback={COMPANY_PROFILE.mission[locale]}
+                multiline
+              />
             </p>
           </div>
         </div>

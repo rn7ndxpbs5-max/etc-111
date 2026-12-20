@@ -5,9 +5,11 @@ import {
   buildNotificationEmailHtml,
   buildNotificationEmailText,
   buildNotificationSubject,
+  chooseAttachmentDeliveryMode,
   computeBackoffMs,
   escapeHtml,
   formatCairoTimestamp,
+  MAX_INLINE_EMAIL_BYTES,
   signFileDownloadToken,
   verifyFileDownloadToken,
   verifyResendWebhookSignature,
@@ -105,14 +107,25 @@ test('verifyResendWebhookSignature validates Svix HMAC-SHA256 signatures and rej
   );
 });
 
+test('chooseAttachmentDeliveryMode attaches small files and links oversized files', () => {
+  assert.equal(chooseAttachmentDeliveryMode(500_000, 0), 'attached');
+  assert.equal(chooseAttachmentDeliveryMode(MAX_INLINE_EMAIL_BYTES, 0), 'attached');
+  assert.equal(chooseAttachmentDeliveryMode(1_024, MAX_INLINE_EMAIL_BYTES), 'secure_link');
+  assert.equal(chooseAttachmentDeliveryMode(0, 0), 'secure_link');
+});
+
 test('email subject, text, and HTML builders match required format and escape untrusted input', () => {
   assert.equal(
     buildNotificationSubject(SAMPLE_JOB),
-    'New Request for Proposal | ETC | ETC-RFP-20261219-ABCD1234'
+    'New ETC Client Request | RFP | ETC-RFP-20261219-ABCD1234'
   );
   const html = buildNotificationEmailHtml(SAMPLE_JOB);
   assert.equal(html.includes('<script>'), false);
   assert.equal(html.includes('ETC International'), false);
+  assert.ok(html.includes('ETC – New Client Request'));
+  assert.ok(html.includes('Request Reference'));
+  assert.ok(html.includes('Request Status'));
+  assert.ok(html.includes('NEW'));
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(html.includes('01004549800'));
   assert.ok(html.includes('01027766844'));
@@ -121,6 +134,8 @@ test('email subject, text, and HTML builders match required format and escape un
 
   const text = buildNotificationEmailText(SAMPLE_JOB);
   assert.equal(text.includes('ETC International'), false);
+  assert.ok(text.includes('ETC – New Client Request'));
+  assert.ok(text.includes('Request Status: NEW'));
   assert.ok(text.includes('ETC-RFP-20261219-ABCD1234'));
   assert.ok(text.includes('Africa/Cairo'));
 });

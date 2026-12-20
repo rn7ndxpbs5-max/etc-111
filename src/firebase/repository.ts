@@ -388,3 +388,64 @@ export async function fetchAuditLogs(): Promise<AuditLogRecord[]> {
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
+
+export async function fetchPublishedSiteContentBlocks(): Promise<Record<string, import('../types/domain').SiteContentBlock>> {
+  try {
+    const q = query(collection(db, 'site_content'), where('status', '==', 'published'), limit(50));
+    const snap = await getDocs(q);
+    const out: Record<string, import('../types/domain').SiteContentBlock> = {};
+    snap.docs.forEach((d) => {
+      out[d.id] = d.data() as import('../types/domain').SiteContentBlock;
+    });
+    return out;
+  } catch (error) {
+    console.warn('Could not load published site_content:', error instanceof Error ? error.message : String(error));
+    return {};
+  }
+}
+
+export async function createFirestoreNotificationJob(input: {
+  referenceId: string;
+  idempotencyKey: string;
+  requestType: 'rfp' | 'contact' | 'consultation' | 'career' | 'inquiry';
+  serviceTitle?: string;
+  locale: 'en' | 'ar';
+}): Promise<void> {
+  const now = new Date().toISOString();
+  try {
+    await setDoc(doc(db, 'email_notifications', input.idempotencyKey), {
+      referenceId: input.referenceId,
+      idempotencyKey: input.idempotencyKey,
+      requestType: input.requestType,
+      serviceTitle: (input.serviceTitle || '').slice(0, 200),
+      recipient: 'etc@etc-et.com',
+      status: 'pending',
+      attempts: 0,
+      locale: input.locale,
+      createdAt: now,
+      updatedAt: now,
+    });
+  } catch (error) {
+    // Non-fatal: primary client request is already safely persisted in Firestore
+    console.warn('Could not mirror notification job to Firestore:', error instanceof Error ? error.message : String(error));
+  }
+}
+
+export async function saveSiteContentBlockFirestore(
+  block: import('../types/domain').SiteContentBlock
+): Promise<void> {
+  const path = `site_content/${block.key}`;
+  try {
+    await setDoc(
+      doc(db, 'site_content', block.key),
+      cleanUndefined({
+        ...block,
+        updatedBy: auth.currentUser?.uid || block.updatedBy || 'unknown',
+        updatedAt: new Date().toISOString(),
+      })
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+

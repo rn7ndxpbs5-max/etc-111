@@ -20,6 +20,7 @@ import type {
   SiteSettings,
 } from '../../types/domain';
 import { sanitizeSlug } from '../../utils/validation';
+import { getAdminBearerHeader } from '../../utils/emailClient';
 
 export function ArticlesManager({ canEdit }: { canEdit: boolean }) {
   const [rows, setRows] = useState<ArticleRecord[]>([]);
@@ -347,7 +348,7 @@ export function CareersManager({ canEdit }: { canEdit: boolean }) {
 }
 
 export function SettingsManager({ canAdmin }: { canAdmin: boolean }) {
-  const { siteSettings, setSiteSettingsState } = useApp();
+  const { siteSettings, setSiteSettingsState, ownerSession, user, staffRole } = useApp();
   const [form, setForm] = useState<SiteSettings>(siteSettings);
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
@@ -363,12 +364,23 @@ export function SettingsManager({ canAdmin }: { canAdmin: boolean }) {
     setMsg('');
     try {
       const payload = { ...form, updatedAt: new Date().toISOString() };
-      await saveSiteSettings(payload);
-      setSiteSettingsState(payload);
-      await recordAuditLog('settings_updated', 'site_settings', 'primary', 'Updated verified site settings');
+      const headers = await getAdminBearerHeader();
+      const res = await fetch('/api/admin/site-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `Save failed (${res.status})`);
+      const saved = (data.settings || payload) as SiteSettings;
+      if (user && staffRole && !ownerSession) {
+        await saveSiteSettings(saved).catch(() => undefined);
+        await recordAuditLog('settings_updated', 'site_settings', 'primary', 'Updated verified site settings').catch(() => undefined);
+      }
+      setSiteSettingsState(saved);
       setMsg('Verified site settings saved.');
-    } catch {
-      setMsg('Failed to save site settings.');
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'Failed to save site settings.');
     } finally {
       setSaving(false);
     }
@@ -558,12 +570,35 @@ export function SettingsManager({ canAdmin }: { canAdmin: boolean }) {
 }
 
 export function AuditLogsViewer() {
+  const { ownerSession } = useApp();
   const [logs, setLogs] = useState<AuditLogRecord[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetchAuditLogs().then(setLogs).catch(() => setError('Audit logs require administrator privileges.'));
-  }, []);
+    let active = true;
+    const load = async () => {
+      try {
+        const headers = await getAdminBearerHeader();
+        const apiRes = await fetch('/api/admin/audit-logs', { headers }).catch(() => null);
+        const apiLogs: AuditLogRecord[] =
+          apiRes && apiRes.ok ? (((await apiRes.json()).logs as AuditLogRecord[]) || []) : [];
+        let fsLogs: AuditLogRecord[] = [];
+        if (!ownerSession) {
+          fsLogs = await fetchAuditLogs().catch(() => []);
+        }
+        const merged = [...apiLogs, ...fsLogs].sort((a, b) =>
+          (b.createdAt || '').localeCompare(a.createdAt || '')
+        );
+        if (active) setLogs(merged);
+      } catch {
+        if (active) setError('Audit logs require administrator privileges.');
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [ownerSession]);
 
   if (error) return <p className="text-sm text-slate-600">{error}</p>;
   if (logs.length === 0) {

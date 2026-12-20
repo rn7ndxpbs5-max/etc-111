@@ -3,7 +3,7 @@ import { Check, Paperclip, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_DIVISIONS } from '../data/serviceCatalog';
 import { INDUSTRIES } from '../data/industries';
-import { submitRfpRequest } from '../firebase/repository';
+import { createFirestoreNotificationJob, submitRfpRequest } from '../firebase/repository';
 import { triggerEmailNotification, type NotificationTriggerResult } from '../utils/emailClient';
 import type { AttachmentMeta } from '../types/domain';
 import {
@@ -219,6 +219,13 @@ export function RfpPage() {
         locale,
         createdAt: now,
         updatedAt: now,
+      });
+      await createFirestoreNotificationJob({
+        referenceId,
+        idempotencyKey,
+        requestType: 'rfp',
+        serviceTitle: s2.data.serviceTitle,
+        locale,
       });
       setConfirmationRef(referenceId);
 

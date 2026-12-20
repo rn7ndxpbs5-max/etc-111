@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { ExternalLink, MapPin, MessageCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { submitContactMessage } from '../firebase/repository';
+import { createFirestoreNotificationJob, submitContactMessage } from '../firebase/repository';
 import { contactSchema, generateIdempotencyKey, generateReferenceId } from '../utils/validation';
-import { formatEgyptPhoneIntl, toTelHref } from '../utils/phone';
+import { formatEgyptPhoneIntl, toTelHref, toWhatsAppHref, WHATSAPP_PREFILL } from '../utils/phone';
+import { getOfficeAddress, toGoogleMapsSearchHref } from '../utils/address';
 import { triggerEmailNotification, type NotificationTriggerResult } from '../utils/emailClient';
 import { ContactCardsSection } from '../components/ContactCardsSection';
 import { SeoHead } from '../components/SeoHead';
@@ -28,6 +30,8 @@ export function ContactPage() {
   const secondaryPhone = siteSettings.secondaryPhone || '01027766844';
   const officialEmail = siteSettings.officialEmail || 'etc@etc-et.com';
   const secondaryEmail = siteSettings.secondaryEmail || 'mohamed@etc-et.com';
+  const officeAddress = getOfficeAddress(locale, siteSettings);
+  const mapsSearchHref = toGoogleMapsSearchHref(officeAddress);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,6 +60,13 @@ export function ContactPage() {
         ...parsed.data,
         locale,
         createdAt: new Date().toISOString(),
+      });
+      await createFirestoreNotificationJob({
+        referenceId,
+        idempotencyKey,
+        requestType: 'contact',
+        serviceTitle: parsed.data.serviceTopic || 'General Inquiry',
+        locale,
       });
       setRefId(referenceId);
 
@@ -103,20 +114,38 @@ export function ContactPage() {
           <dl className="divide-y divide-slate-200 border-t border-b border-slate-200 text-sm">
             <div className="py-4">
               <dt className="text-xs text-slate-500 mb-1">{t.contact.primaryContact}</dt>
-              <dd className="font-medium text-[#0B1F3A] flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <dd className="font-medium text-[#0B1F3A] flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <a href={toTelHref(primaryPhone)} dir="ltr" className="underline underline-offset-4 tabular-nums inline-block">
                   {primaryPhone}
                 </a>
                 <span className="text-xs text-slate-500 inline-block" dir="ltr">({formatEgyptPhoneIntl(primaryPhone)})</span>
+                <a
+                  href={toWhatsAppHref(primaryPhone, WHATSAPP_PREFILL[locale])}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:text-[#166534] underline underline-offset-4"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.contact.whatsapp}</span>
+                </a>
               </dd>
             </div>
             <div className="py-4">
               <dt className="text-xs text-slate-500 mb-1">{t.contact.alternativeContact}</dt>
-              <dd className="font-medium text-[#0B1F3A] flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <dd className="font-medium text-[#0B1F3A] flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <a href={toTelHref(secondaryPhone)} dir="ltr" className="underline underline-offset-4 tabular-nums inline-block">
                   {secondaryPhone}
                 </a>
                 <span className="text-xs text-slate-500 inline-block" dir="ltr">({formatEgyptPhoneIntl(secondaryPhone)})</span>
+                <a
+                  href={toWhatsAppHref(secondaryPhone, WHATSAPP_PREFILL[locale])}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:text-[#166534] underline underline-offset-4"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.contact.whatsapp}</span>
+                </a>
               </dd>
             </div>
             <div className="py-4">
@@ -132,14 +161,25 @@ export function ContactPage() {
                 )}
               </dd>
             </div>
-            {(siteSettings.officeAddressEn || siteSettings.officeAddressAr) && (
-              <div className="py-4">
-                <dt className="text-xs text-slate-500 mb-1">{t.contact.address}</dt>
-                <dd className="text-slate-700">
-                  {locale === 'ar' ? siteSettings.officeAddressAr : siteSettings.officeAddressEn}
-                </dd>
-              </div>
-            )}
+            <div className="py-4">
+              <dt className="text-xs text-slate-500 mb-1">{t.contact.address}</dt>
+              <dd className="text-slate-700 space-y-2">
+                <p className="flex items-start gap-2 font-medium text-[#0B1F3A] leading-relaxed">
+                  <MapPin className="w-4 h-4 text-[#174A8B] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{officeAddress}</span>
+                </p>
+                <a
+                  href={mapsSearchHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t.contact.mapsSearchAria}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#174A8B] hover:text-[#0B1F3A] underline underline-offset-4 ps-6"
+                >
+                  <span>{t.contact.openInMaps}</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </a>
+              </dd>
+            </div>
           </dl>
 
           <p className="text-xs text-slate-500 leading-relaxed">
@@ -156,8 +196,10 @@ export function ContactPage() {
           {refId ? (
             <div className="bg-white border border-slate-200 p-6 space-y-3">
               <h3 className="text-lg font-semibold text-[#0B1F3A]">{t.contact.successTitle}</h3>
+              <p className="text-sm font-mono font-semibold text-[#174A8B] tabular-nums">
+                {t.rfp.referenceLabel}: {refId}
+              </p>
               <p className="text-sm text-slate-600">{t.contact.successBody}</p>
-              <p className="font-mono font-semibold text-[#174A8B] tabular-nums">{refId}</p>
               {emailResult && (
                 <p className={`text-xs border px-3.5 py-2.5 leading-relaxed ${
                   emailResult.status === 'sent' || emailResult.status === 'delivered'

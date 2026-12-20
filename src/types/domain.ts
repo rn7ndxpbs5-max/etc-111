@@ -184,27 +184,200 @@ export interface ContactMessageRecord {
   createdAt: string;
 }
 
-export type ArticleCategory =
-  | 'tax_updates'
+export type TaxKnowledgeCategory =
+  | 'egyptian_tax_updates'
+  | 'corporate_income_tax'
+  | 'value_added_tax'
+  | 'electronic_invoicing'
+  | 'electronic_receipts'
   | 'international_taxation'
+  | 'transfer_pricing'
+  | 'double_taxation_treaties'
+  | 'tax_compliance'
+  | 'tax_audits_disputes'
+  | 'payroll_withholding'
+  | 'tax_planning'
+  | 'tax_legislation'
+  | 'financial_accounting_insights';
+
+export type LegacyArticleCategory =
+  | 'tax_updates'
   | 'business_advisory'
   | 'regulatory_developments'
   | 'financial_insights';
+
+export type ArticleCategory = TaxKnowledgeCategory | LegacyArticleCategory;
+
+export type ArticleStatus =
+  | 'draft'
+  | 'source_verification_required'
+  | 'pending_review'
+  | 'approved'
+  | 'published'
+  | 'archived';
+
+export type ArticleContentType = 'official_update' | 'etc_analysis';
+
+export interface ArticleSourceRef {
+  name: string;
+  url: string;
+  publicationDate?: string;
+}
 
 export interface ArticleRecord {
   id?: string;
   slug: string;
   category: ArticleCategory;
-  status: 'draft' | 'published' | 'archived';
+  status: ArticleStatus;
+  contentType?: ArticleContentType;
   featured: boolean;
+  pinnedToHome?: boolean;
   titleEn: string;
   titleAr: string;
   excerptEn?: string;
   excerptAr?: string;
   bodyEn?: string;
   bodyAr?: string;
+  implicationsEn?: string;
+  implicationsAr?: string;
+  complianceNotesEn?: string;
+  complianceNotesAr?: string;
+  legislationRefEn?: string;
+  legislationRefAr?: string;
+  sourceName?: string;
+  sourceUrl?: string;
+  sourcePublicationDate?: string;
+  effectiveDate?: string;
+  additionalSources?: ArticleSourceRef[];
   authorName?: string;
+  imageUrl?: string;
+  relatedServices?: string[];
+  relatedArticles?: string[];
+  readingTimeMin?: number;
+  needsAmendmentReview?: boolean;
+  reviewFlagReason?: string;
+  lastVerifiedAt?: string;
   publishedAt?: string;
+  updatedAt: string;
+}
+
+export interface SiteContentVersion {
+  versionId: string;
+  savedAt: string;
+  savedBy: string;
+  valueEn: string;
+  valueAr: string;
+  imageUrl?: string;
+}
+
+export type SiteContentKey =
+  | 'hero_kicker'
+  | 'hero_headline'
+  | 'hero_subheadline'
+  | 'hero_image'
+  | 'announcement_banner'
+  | 'home_intro_title'
+  | 'home_intro_body'
+  | 'about_overview'
+  | 'about_vision'
+  | 'about_mission'
+  | 'footer_description';
+
+export interface SiteContentBlock {
+  key: SiteContentKey;
+  status: 'draft' | 'published';
+  valueEn: string;
+  valueAr: string;
+  draftEn?: string;
+  draftAr?: string;
+  imageUrl?: string;
+  draftImageUrl?: string;
+  enabled?: boolean;
+  updatedAt: string;
+  updatedBy?: string;
+  versions?: SiteContentVersion[];
+}
+
+export type InternalAccountRole = 'WEBSITE_OWNER' | 'REQUEST_MANAGER';
+
+export interface OwnerSession {
+  username: string;
+  displayName?: string;
+  role: 'owner' | 'request_manager';
+  accountRole: InternalAccountRole;
+  authProvider: 'owner_password';
+  mfaEnabled: boolean;
+  token: string;
+  expiresAt: string;
+}
+
+export interface InternalAccountSummary {
+  username: string;
+  displayName: string;
+  role: InternalAccountRole;
+  configured: boolean;
+  active: boolean;
+  mfaEnabled: boolean;
+  source: 'env' | 'claimed' | 'provisioned' | 'unconfigured';
+  updatedAt?: string;
+}
+
+export type UnifiedRequestStatus =
+  | 'new'
+  | 'in_review'
+  | 'proposal_sent'
+  | 'responded'
+  | 'completed'
+  | 'closed';
+
+export interface ClientRequestNote {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface ClientRequestReply {
+  id: string;
+  idempotencyKey: string;
+  to: string;
+  subject: string;
+  body: string;
+  sentBy: string;
+  status: EmailDeliveryStatus;
+  providerMessageId?: string;
+  lastError?: string;
+  createdAt: string;
+  updatedAt: string;
+  deliveredAt?: string;
+}
+
+export interface ClientRequestAttachment {
+  fileId: string;
+  originalName: string;
+  size?: number;
+  deliveryMode?: 'attached' | 'secure_link';
+}
+
+export interface ClientRequestRecord {
+  id: string;
+  referenceId: string;
+  requestType: 'rfp' | 'contact' | 'consultation' | 'career' | 'inquiry';
+  status: UnifiedRequestStatus;
+  customerName: string;
+  companyName?: string;
+  customerEmail: string;
+  phoneNumber?: string;
+  serviceTitle?: string;
+  projectDetails: string;
+  locale: Locale;
+  attachments: ClientRequestAttachment[];
+  notes: ClientRequestNote[];
+  replies: ClientRequestReply[];
+  notificationStatus?: EmailDeliveryStatus;
+  notificationMessageId?: string;
+  notificationJobId?: string;
+  createdAt: string;
   updatedAt: string;
 }
 
@@ -268,10 +441,18 @@ export interface EmailNotificationJob {
   providerMessageId?: string;
   lastError?: string;
   nextRetryAt?: string;
-  secureFileLinks?: Array<{ originalName: string; url: string }>;
+  secureFileLinks?: Array<{
+    originalName: string;
+    url: string;
+    fileId?: string;
+    size?: number;
+    deliveryMode?: 'attached' | 'secure_link';
+  }>;
   createdAt: string;
   updatedAt: string;
   deliveredAt?: string;
+  adminAlertTriggered?: boolean;
+  adminAlertAt?: string;
 }
 
 export interface EmailConfigStatus {

@@ -1,4 +1,5 @@
 import type { BilingualText, SiteSettings } from '../types/domain';
+import { OFFICIAL_OFFICE_ADDRESS } from '../utils/address';
 
 /**
  * Authoritative ETC company profile & centralized default settings.
@@ -20,8 +21,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   secondaryEmail: 'mohamed@etc-et.com',
   officialWebsite: '',
   phone: '01004549800',
-  officeAddressEn: '',
-  officeAddressAr: '',
+  officeAddressEn: OFFICIAL_OFFICE_ADDRESS.en,
+  officeAddressAr: OFFICIAL_OFFICE_ADDRESS.ar,
   logoUrl: '/etc-logo.jpg',
   linkedInUrl: '',
   updatedAt: '2026-12-19T00:00:00.000Z',
@@ -51,6 +52,7 @@ export const COMPANY_PROFILE = {
     en: 'Egyptian For Consultations',
     ar: 'المصرية للاستشارات',
   },
+  officeAddress: OFFICIAL_OFFICE_ADDRESS,
   parentAffiliationNote: {
     en: 'A group of qualified tax professionals operating under a subsidiary business unit of hpa (highly professional advisors).',
     ar: 'مجموعة من المتخصصين المؤهلين في الضرائب يعملون ضمن وحدة أعمال تابعة لـ hpa (highly professional advisors).',
@@ -70,14 +72,14 @@ export const COMPANY_PROFILE = {
     ar: 'تضم ETC (المصرية للاستشارات) نخبة من المتخصصين المؤهلين في الضرائب ذوي الخبرة العملية في الضرائب الدولية والمعاملات العابرة للحدود والتشريعات الضريبية المحلية في مصر، لدعم الشركات متعددة الجنسيات والشركات الوطنية.',
   },
   vision: {
-    historicalTarget: true,
+    historicalTarget: false,
     note: {
-      en: 'Historical target recorded in the company profile',
-      ar: 'هدف تاريخي موثق في الملف التعريفي للشركة',
+      en: 'Strategic Vision 2030',
+      ar: 'الرؤية الاستراتيجية 2030',
     },
     text: {
-      en: 'To be the leading tax planning advisory firm within the MENA region by 2025.',
-      ar: 'أن نكون المكتب الاستشاري الرائد في التخطيط الضريبي في منطقة الشرق الأوسط وشمال أفريقيا بحلول عام 2025.',
+      en: 'To be the leading tax planning advisory firm within the MENA region by 2030.',
+      ar: 'أن نكون المكتب الاستشاري الرائد في التخطيط الضريبي في منطقة الشرق الأوسط وشمال أفريقيا بحلول عام 2030.',
     },
   },
   mission: {
