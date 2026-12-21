@@ -11,6 +11,7 @@ import {
   buildSecureFileLink,
   chooseAttachmentDeliveryMode,
   enqueueAndSendNotification,
+  ensureWritableDirectory,
   getEmailConfigStatus,
   isDataDirWritable,
   loadJobs,
@@ -24,20 +25,20 @@ import {
 import {
   changeAccountPassword,
   claimInitialOwnerPassword,
+  computeProgressiveDelayMs,
   configureOwnerAuth,
-  enableMfaForAccount,
+  enableOwnerMfa,
   generateTotpSecretBase32,
-  getEffectiveAccountAuth,
   getEffectiveOwnerAuth,
+  inspectRevokedSecondaryToken,
   listInternalAccountSummaries,
   OWNER_DISPLAY_NAME,
   OWNER_USERNAME,
-  provisionOrResetRequestManager,
   REQUEST_MANAGER_USERNAME,
-  resetMfaForRequestManager,
-  savePendingMfaSecretForAccount,
-  setRequestManagerActive,
-  signAccountToken,
+  revokeAllOwnerSessions,
+  revokeOwnerToken,
+  savePendingMfaSecret,
+  signOwnerToken,
   verifyAccountCredentials,
   verifyOwnerToken,
   verifyTotpCode,
@@ -62,17 +63,23 @@ import {
   getStoredSiteSettings,
   importArticlesBatch,
   listAllArticles,
+  listAllJobOpenings,
   listCmsAuditLogs,
   listPublishedArticles,
+  listPublishedJobOpenings,
   listStoredServiceOverrides,
   removeArticle,
+  removeJobOpening,
   saveSiteContentBlock,
+  upsertJobOpening,
   saveStoredSiteSettings,
   upsertArticle,
   upsertStoredServiceOverride,
 } from './server/cmsStore.ts';
+import { isPreviewHost, validateServerEnv } from './server/envConfig.ts';
 import { buildSitemapXml } from './src/utils/articleHelpers.ts';
 import { pushContentVersion } from './src/utils/cmsHelpers.ts';
+import { buildClientRequestsCsv } from './src/utils/requestHelpers.ts';
 import { VERIFIED_TAX_KNOWLEDGE_LIBRARY } from './src/data/taxKnowledgeArticles.ts';
 import type {
   ArticleRecord,
@@ -87,36 +94,54 @@ import type {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
-const BOOTSTRAP_OWNER_EMAIL = 'ah7me3d2007@gmail.com';
+function resolveServerPort(): number {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--port' && args[i + 1]) {
+      const parsed = Number(args[i + 1]);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    } else if (arg.startsWith('--port=')) {
+      const parsed = Number(arg.slice('--port='.length));
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+  }
+  const envPort = Number(process.env.PORT);
+  const nginxPort = Number(process.env.NGINX_PORT);
+  const defaultAppPort = Number(process.env.DEFAULT_APP_PORT || 3000);
+  if (Number.isFinite(envPort) && envPort > 0 && envPort !== nginxPort) {
+    return envPort;
+  }
+  return Number.isFinite(defaultAppPort) && defaultAppPort > 0 ? defaultAppPort : 3000;
+}
 
-// Read public Firebase web config (contains only public project identifiers & web API key)
+const PORT = resolveServerPort();
+
+// Read public Firebase web config strictly to identify and return 403 to non-owner Firebase tokens
 let firebaseWebApiKey = '';
-let firebaseProjectId = '';
-let firebaseDatabaseId = '(default)';
 try {
   const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
   if (fs.existsSync(cfgPath)) {
     const rawCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
     firebaseWebApiKey = String(rawCfg.apiKey || '');
-    firebaseProjectId = String(rawCfg.projectId || '');
-    firebaseDatabaseId = String(rawCfg.firestoreDatabaseId || '(default)');
   }
 } catch {
   // Handled cleanly if absent in custom environments
 }
 
 // Private upload directory outside public/ and dist/ (mount persistent volume in Docker)
-const PRIVATE_UPLOAD_DIR = process.env.UPLOAD_DIR?.trim()
+const preferredUploadDir = process.env.UPLOAD_DIR?.trim()
   ? path.resolve(process.env.UPLOAD_DIR.trim())
   : process.env.STORAGE_DIR?.trim()
     ? path.resolve(process.env.STORAGE_DIR.trim(), 'uploads')
-    : path.resolve(__dirname, '.private_uploads');
-if (!fs.existsSync(PRIVATE_UPLOAD_DIR)) {
-  fs.mkdirSync(PRIVATE_UPLOAD_DIR, { recursive: true, mode: 0o700 });
-}
+    : undefined;
+const PRIVATE_UPLOAD_DIR = ensureWritableDirectory(
+  preferredUploadDir,
+  path.resolve(__dirname, '.private_uploads'),
+  'uploads'
+);
 setUploadDirForEmailAttachments(PRIVATE_UPLOAD_DIR);
 configureOwnerAuth({ dataDir: PRIVATE_DATA_DIR });
 configureCmsDataDir(PRIVATE_DATA_DIR);
@@ -215,13 +240,15 @@ const ENABLE_CANONICAL_REDIRECT = process.env.ENABLE_CANONICAL_REDIRECT === 'tru
 const ENABLE_FRAME_GUARD = process.env.ENABLE_FRAME_GUARD === 'true';
 
 const ALLOWED_EXTENSIONS = new Set(['.pdf', '.docx', '.xlsx', '.png', '.jpg', '.jpeg']);
-const ALLOWED_MIME_TYPES = new Set([
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'image/png',
-  'image/jpeg',
-]);
+const EXTENSION_CANONICAL_MIME: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+};
+const ALLOWED_MIME_TYPES = new Set(Object.values(EXTENSION_CANONICAL_MIME));
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024); // 10MB default
 
 // Lightweight in-memory sliding-window rate limiter
@@ -238,6 +265,40 @@ function checkRateLimit(key: string, maxRequests: number, windowMs: number): boo
   }
   bucket.count += 1;
   return true;
+}
+
+// Progressive brute-force delay & failure tracker for owner login
+const loginFailureBuckets = new Map<string, { failures: number; resetAt: number }>();
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+function getLoginFailures(key: string): number {
+  const now = Date.now();
+  const entry = loginFailureBuckets.get(key);
+  if (!entry || entry.resetAt <= now) return 0;
+  return entry.failures;
+}
+function recordLoginFailure(key: string): number {
+  const now = Date.now();
+  // Prevent unbounded memory growth from random username floods
+  if (loginFailureBuckets.size > 5000) {
+    for (const [k, v] of loginFailureBuckets.entries()) {
+      if (v.resetAt <= now) loginFailureBuckets.delete(k);
+    }
+    if (loginFailureBuckets.size > 5000) loginFailureBuckets.clear();
+  }
+  const entry = loginFailureBuckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    loginFailureBuckets.set(key, { failures: 1, resetAt: now + LOGIN_WINDOW_MS });
+    return 1;
+  }
+  entry.failures += 1;
+  return entry.failures;
+}
+function clearLoginFailures(key: string): void {
+  loginFailureBuckets.delete(key);
+}
+function sleepMs(ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function sanitizeBaseName(original: string): string {
@@ -285,16 +346,12 @@ interface VerifiedAdminCaller {
   email: string;
   displayName: string;
   role: string;
-  accountRole: 'WEBSITE_OWNER' | 'REQUEST_MANAGER' | 'CONTENT_EDITOR' | 'VIEWER';
-  provider: 'owner_password' | 'firebase';
+  accountRole: 'WEBSITE_OWNER';
+  provider: 'owner_password';
 }
 
 function isOwnerCaller(caller: VerifiedAdminCaller): boolean {
-  return caller.accountRole === 'WEBSITE_OWNER' || ['owner', 'administrator'].includes(caller.role);
-}
-
-function isRequestManagerOrOwner(caller: VerifiedAdminCaller): boolean {
-  return isOwnerCaller(caller) || caller.accountRole === 'REQUEST_MANAGER' || caller.role === 'request_manager';
+  return caller.accountRole === 'WEBSITE_OWNER' && caller.role === 'owner' && caller.email === OWNER_USERNAME;
 }
 
 function isSafeHttpUrlServer(raw: string | undefined): boolean {
@@ -307,28 +364,139 @@ function isSafeHttpUrlServer(raw: string | undefined): boolean {
   }
 }
 
-async function verifyAdminBearerToken(req: Request): Promise<VerifiedAdminCaller | null> {
-  const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) return null;
-  const idToken = authHeader.slice('Bearer '.length).trim();
-  if (!idToken) return null;
+const OWNER_SESSION_COOKIE = 'etc_owner_session';
+const OWNER_COOKIE_MAX_AGE_SECONDS = 2 * 60 * 60; // 2 hours
 
-  // 1. Check server-issued password session token (HMAC-SHA256, live active & tokenVersion verified)
-  const tokenPayload = verifyOwnerToken(idToken);
-  if (tokenPayload) {
+function parseCookieHeader(header: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function getRequestProto(req: Request): string {
+  return String(req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim().toLowerCase();
+}
+
+function isLocalHostname(req: Request): boolean {
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(':')[0].toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
+function requiresHttpsForAuth(req: Request): boolean {
+  return isProduction && !isLocalHostname(req) && getRequestProto(req) !== 'https';
+}
+
+function isSameOriginOrAllowed(req: Request): boolean {
+  const origin = req.get('origin');
+  if (origin) {
+    const proto = getRequestProto(req);
+    const host = String(req.get('x-forwarded-host') || req.get('host') || '').trim();
+    const sameOrigin = host ? `${proto}://${host}` : '';
+    return origin === sameOrigin || ALLOWED_ORIGINS.has(origin);
+  }
+  const xrw = String(req.get('x-requested-with') || '').trim().toLowerCase();
+  return xrw === 'xmlhttprequest' || xrw === 'etc-admin';
+}
+
+function setOwnerSessionCookie(req: Request, res: Response, token: string): void {
+  const isHttps = getRequestProto(req) === 'https';
+  const parts = [
+    `${OWNER_SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    `Max-Age=${OWNER_COOKIE_MAX_AGE_SECONDS}`,
+  ];
+  if (isHttps) {
+    // SameSite=None; Partitioned supports both HTTPS production and embedded preview iframes
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+function clearOwnerSessionCookie(req: Request, res: Response): void {
+  const isHttps = getRequestProto(req) === 'https';
+  const parts = [`${OWNER_SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'Max-Age=0'];
+  if (isHttps) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+function extractAdminToken(req: Request): { token: string; source: 'bearer' | 'cookie' } | null {
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice('Bearer '.length).trim();
+    if (bearer) return { token: bearer, source: 'bearer' };
+  }
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const cookieToken = cookies[OWNER_SESSION_COOKIE];
+  if (cookieToken) {
+    return { token: cookieToken, source: 'cookie' };
+  }
+  return null;
+}
+
+async function verifyAdminBearerToken(req: Request): Promise<VerifiedAdminCaller | null> {
+  const extracted = extractAdminToken(req);
+  if (!extracted) return null;
+
+  // Enforce CSRF protection on cookie-authenticated state-changing requests
+  const method = req.method.toUpperCase();
+  if (
+    extracted.source === 'cookie' &&
+    method !== 'GET' &&
+    method !== 'HEAD' &&
+    method !== 'OPTIONS' &&
+    !isSameOriginOrAllowed(req)
+  ) {
+    return null;
+  }
+
+  // Strictly accept ONLY the authorized Website Owner (moezat11) password session token.
+  // Google Sign-In, Firebase OAuth tokens, and legacy secondary accounts are NEVER accepted.
+  const tokenPayload = verifyOwnerToken(extracted.token);
+  if (tokenPayload && tokenPayload.sub === OWNER_USERNAME && tokenPayload.accountRole === 'WEBSITE_OWNER') {
     return {
       uid: `account:${tokenPayload.sub}`,
       email: tokenPayload.sub,
-      displayName: tokenPayload.displayName,
-      role: tokenPayload.role,
-      accountRole: tokenPayload.accountRole,
+      displayName: tokenPayload.displayName || OWNER_DISPLAY_NAME,
+      role: 'owner',
+      accountRole: 'WEBSITE_OWNER',
       provider: 'owner_password',
     };
   }
+  return null;
+}
 
-  // 2. Fallback: verify Firebase Google Sign-In ID token & Firestore staff role
-  if (!firebaseWebApiKey) return null;
-
+/**
+ * Checks whether a rejected Bearer token belongs to a revoked secondary account
+ * (e.g. etc.requests) or an authenticated non-owner Firebase user so protected
+ * routes can explicitly reject with 403 Forbidden and record an audit event.
+ */
+async function detectUnauthorizedIdentity(idToken: string): Promise<{ kind: 'revoked' | 'firebase'; actor: string } | null> {
+  const revoked = inspectRevokedSecondaryToken(idToken);
+  if (revoked) {
+    return { kind: 'revoked', actor: revoked.username };
+  }
+  if (!firebaseWebApiKey || idToken.split('.').length !== 3) {
+    return null;
+  }
   try {
     const lookupRes = await fetch(
       `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseWebApiKey)}`,
@@ -340,58 +508,11 @@ async function verifyAdminBearerToken(req: Request): Promise<VerifiedAdminCaller
     );
     if (!lookupRes.ok) return null;
     const lookupData = (await lookupRes.json()) as {
-      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean; displayName?: string }>;
+      users?: Array<{ localId?: string; email?: string }>;
     };
     const user = lookupData?.users?.[0];
-    if (!user?.localId || !user?.email || !user.emailVerified) return null;
-
-    const emailLower = user.email.toLowerCase();
-    if (emailLower === BOOTSTRAP_OWNER_EMAIL.toLowerCase()) {
-      return {
-        uid: user.localId,
-        email: user.email,
-        displayName: user.displayName || OWNER_DISPLAY_NAME,
-        role: 'owner',
-        accountRole: 'WEBSITE_OWNER',
-        provider: 'firebase',
-      };
-    }
-
-    // Check Firestore users/{uid} role using caller's verified ID token
-    if (!firebaseProjectId) return null;
-    const fsUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-      firebaseProjectId
-    )}/databases/${encodeURIComponent(firebaseDatabaseId)}/documents/users/${encodeURIComponent(user.localId)}`;
-    const fsRes = await fetch(fsUrl, {
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
-    if (!fsRes.ok) return null;
-    const fsDoc = (await fsRes.json()) as {
-      fields?: {
-        active?: { booleanValue?: boolean };
-        role?: { stringValue?: string };
-        displayName?: { stringValue?: string };
-      };
-    };
-    const active = fsDoc?.fields?.active?.booleanValue === true;
-    const role = fsDoc?.fields?.role?.stringValue || '';
-    if (!active || !['owner', 'administrator', 'content_editor', 'request_manager'].includes(role)) {
-      return null;
-    }
-    const accountRole =
-      role === 'owner' || role === 'administrator'
-        ? 'WEBSITE_OWNER'
-        : role === 'request_manager'
-          ? 'REQUEST_MANAGER'
-          : 'CONTENT_EDITOR';
-    return {
-      uid: user.localId,
-      email: user.email,
-      displayName: fsDoc?.fields?.displayName?.stringValue || user.email,
-      role,
-      accountRole,
-      provider: 'firebase',
-    };
+    if (!user?.localId) return null;
+    return { kind: 'firebase', actor: user.email || user.localId };
   } catch {
     return null;
   }
@@ -429,6 +550,18 @@ interface RawBodyRequest extends Request {
 }
 
 async function startServer() {
+  const envReport = validateServerEnv(process.env, isProduction);
+  for (const w of envReport.warnings) {
+    safeLog('warn', 'env_validation_warning', { message: w });
+  }
+  for (const e of envReport.errors) {
+    safeLog('error', 'env_validation_error', { message: e });
+  }
+  if (!envReport.ok) {
+    safeLog('error', 'server_env_validation_failed', { strict: envReport.strict, errorCount: envReport.errors.length });
+    process.exit(1);
+  }
+
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -457,7 +590,8 @@ async function startServer() {
       }
       const reqHostHeader = String(req.get('x-forwarded-host') || req.get('host') || '').toLowerCase();
       const reqHostname = reqHostHeader.split(':')[0];
-      if (reqHostname && reqHostname === `www.${CANONICAL_HOST}`) {
+      // Never redirect preview environments (localhost / *.run.app) to production domain
+      if (reqHostname && !isPreviewHost(reqHostname) && reqHostname === `www.${CANONICAL_HOST}`) {
         res.redirect(301, `https://${CANONICAL_HOST}${req.originalUrl}`);
         return;
       }
@@ -480,7 +614,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Credentials', 'true');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       if (req.method === 'OPTIONS') {
         res.status(204).end();
@@ -546,7 +680,7 @@ async function startServer() {
 
     if (
       typeof body?.fileName !== 'string' ||
-      typeof body?.mimeType !== 'string' ||
+      (body?.mimeType !== undefined && typeof body?.mimeType !== 'string') ||
       typeof body?.contentBase64 !== 'string'
     ) {
       res.status(400).json({ error: 'Invalid upload payload.' });
@@ -554,8 +688,19 @@ async function startServer() {
     }
 
     const ext = path.extname(body.fileName).toLowerCase();
-    if (!ALLOWED_EXTENSIONS.has(ext) || !ALLOWED_MIME_TYPES.has(body.mimeType)) {
+    const canonicalMime = EXTENSION_CANONICAL_MIME[ext];
+    const rawMime = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
+    const effectiveMime =
+      !rawMime || rawMime === 'application/octet-stream' ? canonicalMime || '' : rawMime;
+
+    if (!ALLOWED_EXTENSIONS.has(ext) || !canonicalMime || !ALLOWED_MIME_TYPES.has(effectiveMime)) {
       res.status(400).json({ error: 'Unsupported file format. Allowed: PDF, DOCX, XLSX, PNG, JPG.' });
+      return;
+    }
+
+    // Reject explicit MIME type mismatches (e.g. text/html or image/png labeled as .pdf)
+    if (effectiveMime !== canonicalMime) {
+      res.status(400).json({ error: 'File MIME type does not match the file extension.' });
       return;
     }
 
@@ -598,7 +743,7 @@ async function startServer() {
         fileId,
         storedName,
         originalName,
-        mimeType: body.mimeType,
+        mimeType: effectiveMime,
         size: buffer.byteLength,
         sha256,
         storedAt,
@@ -612,7 +757,7 @@ async function startServer() {
       res.status(201).json({
         fileId,
         originalName,
-        mimeType: body.mimeType,
+        mimeType: effectiveMime,
         size: buffer.byteLength,
         sha256,
         storedAt,
@@ -756,6 +901,17 @@ async function startServer() {
         configured: config.resendConfigured && config.senderConfigured,
       });
 
+      if (job.adminAlertTriggered) {
+        appendCmsAuditLog({
+          actorUid: 'system:email',
+          actorEmail: 'etc@etc-et.com',
+          action: 'email_notification_alert',
+          targetType: 'email_job',
+          targetId: job.id,
+          summary: `Repeated email failure alert for ${job.referenceId} (${job.attempts}/${job.maxAttempts} attempts).`,
+        });
+      }
+
       res.status(200).json({
         jobId: job.id,
         status: job.status,
@@ -808,6 +964,46 @@ async function startServer() {
     res.status(200).json({ received: true, updated: updatedJobs || updatedReplies });
   });
 
+  // Global owner-only guard for all /api/admin/* endpoints:
+  // Missing/invalid token -> 401; revoked secondary account or non-owner Firebase user -> 403 Forbidden.
+  app.use('/api/admin', async (req: Request, res: Response, next: NextFunction) => {
+    const extracted = extractAdminToken(req);
+    if (!extracted) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    const method = req.method.toUpperCase();
+    if (
+      extracted.source === 'cookie' &&
+      method !== 'GET' &&
+      method !== 'HEAD' &&
+      method !== 'OPTIONS' &&
+      !isSameOriginOrAllowed(req)
+    ) {
+      res.status(403).json({ error: 'CSRF check failed.' });
+      return;
+    }
+    if (verifyOwnerToken(extracted.token)) {
+      next();
+      return;
+    }
+    const rejected = await detectUnauthorizedIdentity(extracted.token);
+    if (rejected) {
+      appendCmsAuditLog({
+        actorUid: rejected.kind === 'revoked' ? `revoked:${rejected.actor}` : `firebase:${rejected.actor}`,
+        actorEmail: rejected.actor,
+        action: 'forbidden_access_attempt',
+        targetType: 'owner_only_api',
+        targetId: req.path,
+        summary: `Blocked ${rejected.kind} identity (${rejected.actor}) from ${req.method} /api/admin${req.path}.`,
+      });
+      safeLog('warn', 'owner_only_forbidden', { kind: rejected.kind, actor: rejected.actor, path: req.path });
+      res.status(403).json({ error: 'Forbidden. Owner-only administration access.' });
+      return;
+    }
+    res.status(401).json({ error: 'Authentication required.' });
+  });
+
   // Protected OWNER-ONLY email configuration status (no secret values returned)
   app.get('/api/admin/email-status', async (req: Request, res: Response) => {
     const admin = await verifyAdminBearerToken(req);
@@ -820,7 +1016,10 @@ async function startServer() {
       res.status(403).json({ error: 'Website Owner access required.' });
       return;
     }
-    res.status(200).json(getEmailConfigStatus());
+    res.status(200).json({
+      ...getEmailConfigStatus(),
+      envReadiness: envReport.summary,
+    });
   });
 
   // Protected email notifications log (Owner & Request Manager may view delivery statuses)
@@ -830,7 +1029,7 @@ async function startServer() {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isRequestManagerOrOwner(admin)) {
+    if (!isOwnerCaller(admin)) {
       res.status(403).json({ error: 'Insufficient permissions.' });
       return;
     }
@@ -844,7 +1043,7 @@ async function startServer() {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isRequestManagerOrOwner(admin)) {
+    if (!isOwnerCaller(admin)) {
       res.status(403).json({ error: 'Insufficient permissions.' });
       return;
     }
@@ -872,7 +1071,7 @@ async function startServer() {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isRequestManagerOrOwner(admin)) {
+    if (!isOwnerCaller(admin)) {
       res.status(403).json({ error: 'Insufficient permissions.' });
       return;
     }
@@ -897,14 +1096,14 @@ async function startServer() {
     res.status(403).json({ error: 'Deleting uploaded customer documents is not permitted.' });
   });
 
-  // Protected attachment download (verifies role AND request-association for REQUEST_MANAGER)
+  // Protected attachment download (strictly Website Owner only)
   app.get('/api/admin/files/:fileId', async (req: Request, res: Response) => {
     const admin = await verifyAdminBearerToken(req);
     if (!admin) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isRequestManagerOrOwner(admin)) {
+    if (!isOwnerCaller(admin)) {
       res.status(403).json({ error: 'Insufficient permissions.' });
       return;
     }
@@ -949,7 +1148,7 @@ async function startServer() {
     res.sendFile(resolved);
   });
 
-  // --- Client Requests Management APIs (OWNER + REQUEST_MANAGER; strictly NO delete for manager) ---
+  // --- Client Requests Management APIs (strictly Website Owner only) ---
   const REQUEST_STATUS_VALUES = ['new', 'in_review', 'proposal_sent', 'responded', 'completed', 'closed'] as const;
 
   app.get('/api/admin/requests', async (req: Request, res: Response) => {
@@ -958,7 +1157,7 @@ async function startServer() {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isRequestManagerOrOwner(admin)) {
+    if (!isOwnerCaller(admin)) {
       res.status(403).json({ error: 'Insufficient permissions.' });
       return;
     }
@@ -982,13 +1181,57 @@ async function startServer() {
     res.status(200).json({ requests: items });
   });
 
+  // Owner-only CSV export of authorized client request records (registered before /:referenceId)
+  app.get('/api/admin/requests/export', async (req: Request, res: Response) => {
+    const admin = await verifyAdminBearerToken(req);
+    if (!admin) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    if (!isOwnerCaller(admin)) {
+      res.status(403).json({ error: 'Insufficient permissions.' });
+      return;
+    }
+    let items = listClientRequests(loadJobs());
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+    const status = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+    const service = typeof req.query.service === 'string' ? req.query.service.trim() : '';
+    const type = typeof req.query.type === 'string' ? req.query.type.trim() : '';
+    if (status && status !== 'all') items = items.filter((r) => r.status === status);
+    if (service && service !== 'all') items = items.filter((r) => (r.serviceTitle || '') === service);
+    if (type && type !== 'all') items = items.filter((r) => r.requestType === type);
+    if (q) {
+      items = items.filter((r) =>
+        [r.referenceId, r.customerName, r.companyName, r.customerEmail, r.phoneNumber, r.serviceTitle]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(q)
+      );
+    }
+    const csv = buildClientRequestsCsv(items);
+    const stamp = new Date().toISOString().slice(0, 10);
+    appendCmsAuditLog({
+      actorUid: admin.uid,
+      actorEmail: admin.email,
+      action: 'requests_exported_csv',
+      targetType: 'client_request',
+      targetId: `export_${stamp}`,
+      summary: `Exported ${items.length} authorized client request record(s) to CSV.`,
+    });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="etc-client-requests-${stamp}.csv"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(csv);
+  });
+
   app.get('/api/admin/requests/:referenceId', async (req: Request, res: Response) => {
     const admin = await verifyAdminBearerToken(req);
     if (!admin) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isRequestManagerOrOwner(admin)) {
+    if (!isOwnerCaller(admin)) {
       res.status(403).json({ error: 'Insufficient permissions.' });
       return;
     }
@@ -1006,7 +1249,7 @@ async function startServer() {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isRequestManagerOrOwner(admin)) {
+    if (!isOwnerCaller(admin)) {
       res.status(403).json({ error: 'Insufficient permissions.' });
       return;
     }
@@ -1017,7 +1260,12 @@ async function startServer() {
       return;
     }
     const refId = String(req.params.referenceId || '');
-    const updated = updateClientRequestStatus(refId, parsed.data.status as UnifiedRequestStatus, loadJobs());
+    const updated = updateClientRequestStatus(
+      refId,
+      parsed.data.status as UnifiedRequestStatus,
+      loadJobs(),
+      admin.email
+    );
     if (!updated) {
       res.status(404).json({ error: 'Request not found.' });
       return;
@@ -1039,7 +1287,7 @@ async function startServer() {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isRequestManagerOrOwner(admin)) {
+    if (!isOwnerCaller(admin)) {
       res.status(403).json({ error: 'Insufficient permissions.' });
       return;
     }
@@ -1072,7 +1320,7 @@ async function startServer() {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isRequestManagerOrOwner(admin)) {
+    if (!isOwnerCaller(admin)) {
       res.status(403).json({ error: 'Insufficient permissions.' });
       return;
     }
@@ -1157,7 +1405,7 @@ async function startServer() {
     res.status(403).json({ error: 'Deleting client requests is prohibited to preserve audit integrity.' });
   });
 
-  // --- Hidden Two-Account Authentication Endpoints (moezat11 & etc.requests ONLY) ---
+  // --- Hidden Strict Owner-Only Authentication Endpoints (moezat11, Username + Password ONLY) ---
   const ownerLoginSchema = z.object({
     username: z.string().trim().min(1).max(64),
     password: z.string().min(1).max(128),
@@ -1166,16 +1414,17 @@ async function startServer() {
 
   app.get('/api/auth/status', (_req: Request, res: Response) => {
     const eff = getEffectiveOwnerAuth();
-    // Do not leak whether the second account exists to unauthenticated callers
+    // Never disclose the owner username, secondary accounts, or MFA state to unauthenticated callers
     res.status(200).json({
       setupRequired: eff.source === 'unconfigured',
-      envConfigured: eff.source === 'env',
-      mfaEnabled: eff.mfaEnabled,
-      username: OWNER_USERNAME,
     });
   });
 
   app.post('/api/auth/setup-owner', (req: Request, res: Response) => {
+    if (requiresHttpsForAuth(req)) {
+      res.status(403).json({ error: 'HTTPS is required for authentication.' });
+      return;
+    }
     const ip = req.ip || 'unknown';
     if (!checkRateLimit(`setup-owner:${ip}`, 10, 15 * 60 * 1000)) {
       res.status(429).json({ error: 'Too many setup attempts. Please try again later.' });
@@ -1183,7 +1432,7 @@ async function startServer() {
     }
     const parsed = ownerLoginSchema.pick({ username: true, password: true }).safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Username and a strong password are required.' });
+      res.status(400).json({ error: 'Username and a valid password are required.' });
       return;
     }
     const result = claimInitialOwnerPassword(parsed.data.username, parsed.data.password);
@@ -1192,7 +1441,8 @@ async function startServer() {
       res.status(status).json({ error: result.error || 'Owner setup failed.' });
       return;
     }
-    const { token, expiresAt, payload } = signAccountToken(OWNER_USERNAME);
+    const { token, expiresAt, payload } = signOwnerToken();
+    setOwnerSessionCookie(req, res, token);
     appendCmsAuditLog({
       actorUid: `account:${OWNER_USERNAME}`,
       actorEmail: OWNER_USERNAME,
@@ -1213,10 +1463,22 @@ async function startServer() {
     });
   });
 
-  app.post('/api/auth/login', (req: Request, res: Response) => {
+  app.post('/api/auth/login', async (req: Request, res: Response) => {
+    if (requiresHttpsForAuth(req)) {
+      res.status(403).json({ error: 'HTTPS is required for authentication.' });
+      return;
+    }
     const ip = req.ip || 'unknown';
     const rawUsername = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
-    if (!checkRateLimit(`account-login:${ip}:${rawUsername}`, 5, 15 * 60 * 1000)) {
+    const failKeyIp = `ip:${ip}`;
+    const failKeyUser = `user:${ip}:${rawUsername}`;
+
+    if (
+      getLoginFailures(failKeyIp) >= 10 ||
+      getLoginFailures(failKeyUser) >= 5 ||
+      !checkRateLimit(`account-login:${ip}:${rawUsername}`, 10, LOGIN_WINDOW_MS)
+    ) {
+      res.setHeader('Retry-After', '900');
       res.status(429).json({ error: 'Too many login attempts. Please wait 15 minutes and try again.' });
       return;
     }
@@ -1225,18 +1487,25 @@ async function startServer() {
       res.status(400).json({ error: 'Please enter valid credentials.' });
       return;
     }
-    const ownerEff = getEffectiveOwnerAuth();
-    if (ownerEff.source === 'unconfigured' && parsed.data.username.toLowerCase() === OWNER_USERNAME) {
-      res.status(409).json({ error: 'Owner account setup is required before signing in.' });
-      return;
-    }
     const check = verifyAccountCredentials({
       username: parsed.data.username,
       password: parsed.data.password,
     });
     if (!check.ok || !check.account) {
-      safeLog('warn', 'account_login_failed', { username: parsed.data.username.slice(0, 32) });
-      res.status(401).json({ error: check.error || 'Invalid username or password.' });
+      const fUser = recordLoginFailure(failKeyUser);
+      const fIp = recordLoginFailure(failKeyIp);
+      const delay = computeProgressiveDelayMs(Math.max(fUser, Math.floor(fIp / 2)));
+      appendCmsAuditLog({
+        actorUid: 'anonymous',
+        actorEmail: parsed.data.username.slice(0, 48).toLowerCase(),
+        action: 'login_failed',
+        targetType: 'auth',
+        targetId: 'owner_login',
+        summary: `Failed login attempt from IP ${ip}.`,
+      });
+      safeLog('warn', 'owner_login_failed', { attempts: fUser });
+      await sleepMs(delay);
+      res.status(401).json({ error: 'Invalid username or password.' });
       return;
     }
     if (check.account.mfaEnabled && check.account.mfaSecretBase32) {
@@ -1245,20 +1514,25 @@ async function startServer() {
         return;
       }
       if (!verifyTotpCode(check.account.mfaSecretBase32, parsed.data.totpCode)) {
+        const fUser = recordLoginFailure(failKeyUser);
+        await sleepMs(computeProgressiveDelayMs(fUser));
         res.status(401).json({ error: 'Invalid 6-digit verification code.', mfaRequired: true });
         return;
       }
     }
-    const { token, expiresAt, payload } = signAccountToken(check.account.username);
+    clearLoginFailures(failKeyUser);
+    clearLoginFailures(failKeyIp);
+    const { token, expiresAt, payload } = signOwnerToken();
+    setOwnerSessionCookie(req, res, token);
     appendCmsAuditLog({
-      actorUid: `account:${check.account.username}`,
-      actorEmail: check.account.username,
-      action: 'account_login',
+      actorUid: `account:${OWNER_USERNAME}`,
+      actorEmail: OWNER_USERNAME,
+      action: 'owner_login',
       targetType: 'auth',
-      targetId: check.account.username,
-      summary: `${check.account.username} (${check.account.role}) signed in.`,
+      targetId: OWNER_USERNAME,
+      summary: `${OWNER_USERNAME} (WEBSITE_OWNER) signed in.`,
     });
-    safeLog('info', 'account_login_succeeded', { username: check.account.username, role: check.account.role });
+    safeLog('info', 'owner_login_succeeded', { username: OWNER_USERNAME });
     res.status(200).json({
       token,
       expiresAt,
@@ -1270,13 +1544,50 @@ async function startServer() {
     });
   });
 
-  app.get('/api/auth/me', async (req: Request, res: Response) => {
+  // Safe session probe for SPA reload restoration (always HTTP 200 to avoid 401 console errors)
+  app.get('/api/auth/session', async (req: Request, res: Response) => {
+    const extracted = extractAdminToken(req);
+    if (!extracted) {
+      res.status(200).json({ authenticated: false });
+      return;
+    }
     const admin = await verifyAdminBearerToken(req);
     if (!admin) {
+      res.status(200).json({ authenticated: false });
+      return;
+    }
+    const payload = verifyOwnerToken(extracted.token);
+    const eff = getEffectiveOwnerAuth();
+    res.status(200).json({
+      authenticated: true,
+      uid: admin.uid,
+      username: admin.email,
+      displayName: admin.displayName,
+      role: admin.role,
+      accountRole: admin.accountRole,
+      provider: admin.provider,
+      mfaEnabled: eff.mfaEnabled,
+      expiresAt: payload?.exp ? new Date(payload.exp).toISOString() : undefined,
+    });
+  });
+
+  app.get('/api/auth/me', async (req: Request, res: Response) => {
+    const extracted = extractAdminToken(req);
+    if (!extracted) {
       res.status(401).json({ error: 'Not authenticated.' });
       return;
     }
-    const eff = admin.provider === 'owner_password' ? getEffectiveAccountAuth(admin.email) : null;
+    const admin = await verifyAdminBearerToken(req);
+    if (!admin) {
+      const rejected = extracted.token ? await detectUnauthorizedIdentity(extracted.token) : null;
+      if (rejected) {
+        res.status(403).json({ error: 'Forbidden. Owner-only administration access.' });
+        return;
+      }
+      res.status(401).json({ error: 'Not authenticated.' });
+      return;
+    }
+    const eff = getEffectiveOwnerAuth();
     res.status(200).json({
       uid: admin.uid,
       username: admin.email,
@@ -1284,19 +1595,33 @@ async function startServer() {
       role: admin.role,
       accountRole: admin.accountRole,
       provider: admin.provider,
-      mfaEnabled: eff ? eff.mfaEnabled : false,
+      mfaEnabled: eff.mfaEnabled,
     });
   });
 
-  app.post('/api/auth/logout', (_req: Request, res: Response) => {
+  app.post('/api/auth/logout', (req: Request, res: Response) => {
+    // Invalidate both Bearer header token and HttpOnly session cookie token immediately
+    const authHeader = req.headers.authorization || '';
+    if (authHeader.startsWith('Bearer ')) {
+      revokeOwnerToken(authHeader.slice('Bearer '.length).trim());
+    }
+    const cookies = parseCookieHeader(req.headers.cookie);
+    if (cookies[OWNER_SESSION_COOKIE]) {
+      revokeOwnerToken(cookies[OWNER_SESSION_COOKIE]);
+    }
+    clearOwnerSessionCookie(req, res);
     res.status(200).json({ ok: true });
   });
 
-  // Self-service password change (requires current password reauthentication)
+  // Self-service owner password change (requires current password reauthentication)
   app.post('/api/auth/change-password', async (req: Request, res: Response) => {
+    if (requiresHttpsForAuth(req)) {
+      res.status(403).json({ error: 'HTTPS is required for authentication.' });
+      return;
+    }
     const admin = await verifyAdminBearerToken(req);
-    if (!admin || admin.provider !== 'owner_password') {
-      res.status(401).json({ error: 'Password account authentication required.' });
+    if (!admin) {
+      res.status(401).json({ error: 'Owner authentication required.' });
       return;
     }
     const schema = z.object({
@@ -1317,14 +1642,15 @@ async function startServer() {
       res.status(400).json({ error: result.error || 'Unable to change password.' });
       return;
     }
-    const refreshed = signAccountToken(admin.email);
+    const refreshed = signOwnerToken();
+    setOwnerSessionCookie(req, res, refreshed.token);
     appendCmsAuditLog({
       actorUid: admin.uid,
       actorEmail: admin.email,
       action: 'password_changed',
       targetType: 'auth',
       targetId: admin.email,
-      summary: `${admin.email} rotated account password (previous sessions revoked).`,
+      summary: `${admin.email} rotated owner password (all previous sessions revoked).`,
     });
     res.status(200).json({
       ok: true,
@@ -1333,31 +1659,62 @@ async function startServer() {
     });
   });
 
-  // Per-account TOTP MFA setup & enable (each account manages its own MFA)
+  // Explicit owner session revocation (bumps tokenVersion, issues fresh token for current device)
+  app.post('/api/auth/revoke-sessions', async (req: Request, res: Response) => {
+    if (requiresHttpsForAuth(req)) {
+      res.status(403).json({ error: 'HTTPS is required for authentication.' });
+      return;
+    }
+    const admin = await verifyAdminBearerToken(req);
+    if (!admin) {
+      res.status(401).json({ error: 'Owner authentication required.' });
+      return;
+    }
+    const ownerPassword = typeof req.body?.ownerPassword === 'string' ? req.body.ownerPassword : '';
+    const check = verifyAccountCredentials({ username: OWNER_USERNAME, password: ownerPassword });
+    if (!check.ok) {
+      res.status(401).json({ error: 'Owner password verification failed.' });
+      return;
+    }
+    const nextVersion = revokeAllOwnerSessions();
+    const refreshed = signOwnerToken();
+    setOwnerSessionCookie(req, res, refreshed.token);
+    appendCmsAuditLog({
+      actorUid: admin.uid,
+      actorEmail: admin.email,
+      action: 'sessions_revoked',
+      targetType: 'auth',
+      targetId: OWNER_USERNAME,
+      summary: `Owner revoked all prior sessions (version ${nextVersion ?? 'env'}).`,
+    });
+    res.status(200).json({ ok: true, token: refreshed.token, expiresAt: refreshed.expiresAt });
+  });
+
+  // Owner TOTP MFA setup & enable (no Google Sign-In required)
   app.post('/api/auth/mfa/setup', async (req: Request, res: Response) => {
     const admin = await verifyAdminBearerToken(req);
-    if (!admin || admin.provider !== 'owner_password') {
-      res.status(401).json({ error: 'Authenticated password account required.' });
+    if (!admin) {
+      res.status(401).json({ error: 'Owner authentication required.' });
       return;
     }
     const secretBase32 = generateTotpSecretBase32();
-    const saved = savePendingMfaSecretForAccount(admin.email, secretBase32);
+    const saved = savePendingMfaSecret(secretBase32);
     if (!saved) {
-      res.status(400).json({ error: 'Unable to start MFA setup for this account.' });
+      res.status(400).json({ error: 'Unable to start MFA setup for owner account.' });
       return;
     }
-    const otpauthUrl = `otpauth://totp/ETC%20Admin:${encodeURIComponent(admin.email)}?secret=${secretBase32}&issuer=ETC`;
+    const otpauthUrl = `otpauth://totp/ETC%20Admin:${encodeURIComponent(OWNER_USERNAME)}?secret=${secretBase32}&issuer=ETC`;
     res.status(200).json({ secretBase32, otpauthUrl });
   });
 
   app.post('/api/auth/mfa/enable', async (req: Request, res: Response) => {
     const admin = await verifyAdminBearerToken(req);
-    if (!admin || admin.provider !== 'owner_password') {
-      res.status(401).json({ error: 'Authenticated password account required.' });
+    if (!admin) {
+      res.status(401).json({ error: 'Owner authentication required.' });
       return;
     }
     const code = typeof req.body?.code === 'string' ? req.body.code : '';
-    const result = enableMfaForAccount(admin.email, code);
+    const result = enableOwnerMfa(code);
     if (!result.ok) {
       res.status(400).json({ error: result.error || 'Could not enable MFA.' });
       return;
@@ -1367,162 +1724,36 @@ async function startServer() {
       actorEmail: admin.email,
       action: 'mfa_enabled',
       targetType: 'auth',
-      targetId: admin.email,
-      summary: `Two-factor authentication (TOTP) enabled for ${admin.email}.`,
+      targetId: OWNER_USERNAME,
+      summary: `Two-factor authentication (TOTP) enabled for ${OWNER_USERNAME}.`,
     });
     res.status(200).json({ ok: true, mfaEnabled: true });
   });
 
-  // --- OWNER-ONLY Internal Two-Account Management (never allows creating a 3rd account) ---
-  function verifyOwnerReauthIfPasswordSession(admin: VerifiedAdminCaller, ownerPassword?: string): { ok: boolean; error?: string } {
-    if (admin.provider !== 'owner_password') {
-      return { ok: true }; // Firebase Google Sign-In bootstrap owner verified by ID token
-    }
-    if (!ownerPassword) {
-      return { ok: false, error: 'Please confirm your Website Owner password to perform this sensitive action.' };
-    }
-    const check = verifyAccountCredentials({ username: OWNER_USERNAME, password: ownerPassword });
-    if (!check.ok) {
-      return { ok: false, error: 'Website Owner password verification failed.' };
-    }
-    return { ok: true };
-  }
-
+  // --- OWNER-ONLY Account Status (Strictly 1 Owner; Secondary Accounts Disabled & Revoked) ---
   app.get('/api/admin/accounts', async (req: Request, res: Response) => {
     const admin = await verifyAdminBearerToken(req);
     if (!admin) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isOwnerCaller(admin)) {
-      logForbiddenAttempt(admin, 'GET /api/admin/accounts', 'accounts');
-      res.status(403).json({ error: 'Only the Website Owner may view account management.' });
-      return;
-    }
     res.status(200).json({
-      maxAccounts: 2,
+      maxAccounts: 1,
+      ownerOnly: true,
       accounts: listInternalAccountSummaries(),
     });
   });
 
-  app.post('/api/admin/accounts/request-manager', async (req: Request, res: Response) => {
+  app.all('/api/admin/accounts/request-manager*', async (req: Request, res: Response) => {
     const admin = await verifyAdminBearerToken(req);
     if (!admin) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!isOwnerCaller(admin)) {
-      logForbiddenAttempt(admin, 'POST /api/admin/accounts/request-manager', REQUEST_MANAGER_USERNAME);
-      res.status(403).json({ error: 'Only the Website Owner may provision or reset etc.requests.' });
-      return;
-    }
-    const schema = z.object({
-      password: z.string().min(12).max(128),
-      displayName: z.string().trim().min(2).max(80).optional(),
-      active: z.boolean().optional(),
-      ownerPassword: z.string().max(128).optional(),
+    logForbiddenAttempt(admin, `${req.method} ${req.path}`, REQUEST_MANAGER_USERNAME);
+    res.status(403).json({
+      error: 'Secondary accounts (etc.requests) are permanently disabled under the strict owner-only policy.',
     });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'A strong password (12+ characters) is required for etc.requests.' });
-      return;
-    }
-    const reauth = verifyOwnerReauthIfPasswordSession(admin, parsed.data.ownerPassword);
-    if (!reauth.ok) {
-      res.status(401).json({ error: reauth.error });
-      return;
-    }
-    const result = provisionOrResetRequestManager({
-      password: parsed.data.password,
-      displayName: parsed.data.displayName,
-      active: parsed.data.active,
-    });
-    if (!result.ok) {
-      res.status(400).json({ error: result.error || 'Could not configure etc.requests.' });
-      return;
-    }
-    appendCmsAuditLog({
-      actorUid: admin.uid,
-      actorEmail: admin.email,
-      action: 'request_manager_provisioned',
-      targetType: 'account',
-      targetId: REQUEST_MANAGER_USERNAME,
-      summary: `Owner configured/reset credentials for ${REQUEST_MANAGER_USERNAME} (active: ${result.account?.active}).`,
-    });
-    res.status(200).json({ account: result.account, accounts: listInternalAccountSummaries() });
-  });
-
-  app.patch('/api/admin/accounts/request-manager/status', async (req: Request, res: Response) => {
-    const admin = await verifyAdminBearerToken(req);
-    if (!admin) {
-      res.status(401).json({ error: 'Authentication required.' });
-      return;
-    }
-    if (!isOwnerCaller(admin)) {
-      logForbiddenAttempt(admin, 'PATCH /api/admin/accounts/request-manager/status', REQUEST_MANAGER_USERNAME);
-      res.status(403).json({ error: 'Only the Website Owner may modify account status.' });
-      return;
-    }
-    const schema = z.object({
-      active: z.boolean(),
-      ownerPassword: z.string().max(128).optional(),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Active boolean flag is required.' });
-      return;
-    }
-    const reauth = verifyOwnerReauthIfPasswordSession(admin, parsed.data.ownerPassword);
-    if (!reauth.ok) {
-      res.status(401).json({ error: reauth.error });
-      return;
-    }
-    const result = setRequestManagerActive(parsed.data.active);
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    appendCmsAuditLog({
-      actorUid: admin.uid,
-      actorEmail: admin.email,
-      action: parsed.data.active ? 'request_manager_enabled' : 'request_manager_suspended',
-      targetType: 'account',
-      targetId: REQUEST_MANAGER_USERNAME,
-      summary: `${REQUEST_MANAGER_USERNAME} set to ${parsed.data.active ? 'active' : 'suspended'}.`,
-    });
-    res.status(200).json({ account: result.account, accounts: listInternalAccountSummaries() });
-  });
-
-  app.post('/api/admin/accounts/request-manager/reset-mfa', async (req: Request, res: Response) => {
-    const admin = await verifyAdminBearerToken(req);
-    if (!admin) {
-      res.status(401).json({ error: 'Authentication required.' });
-      return;
-    }
-    if (!isOwnerCaller(admin)) {
-      logForbiddenAttempt(admin, 'POST /api/admin/accounts/request-manager/reset-mfa', REQUEST_MANAGER_USERNAME);
-      res.status(403).json({ error: 'Only the Website Owner may reset MFA.' });
-      return;
-    }
-    const reauth = verifyOwnerReauthIfPasswordSession(admin, typeof req.body?.ownerPassword === 'string' ? req.body.ownerPassword : undefined);
-    if (!reauth.ok) {
-      res.status(401).json({ error: reauth.error });
-      return;
-    }
-    const result = resetMfaForRequestManager();
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    appendCmsAuditLog({
-      actorUid: admin.uid,
-      actorEmail: admin.email,
-      action: 'request_manager_mfa_reset',
-      targetType: 'account',
-      targetId: REQUEST_MANAGER_USERNAME,
-      summary: `Owner reset MFA for ${REQUEST_MANAGER_USERNAME}.`,
-    });
-    res.status(200).json({ ok: true, accounts: listInternalAccountSummaries() });
   });
 
   // --- Public Read-Only CMS & Knowledge Center Endpoints (Published items ONLY) ---
@@ -1541,6 +1772,10 @@ async function startServer() {
   app.get('/api/public/services', (_req: Request, res: Response) => {
     const published = listStoredServiceOverrides().filter((s) => s.status === 'published');
     res.status(200).json({ services: published });
+  });
+
+  app.get('/api/public/careers', (_req: Request, res: Response) => {
+    res.status(200).json({ openings: listPublishedJobOpenings() });
   });
 
   // --- Protected Admin Knowledge Center & CMS Endpoints ---
@@ -1971,6 +2206,98 @@ async function startServer() {
     res.status(200).json({ service: saved });
   });
 
+  // --- Protected Admin Careers Management Endpoints ---
+  const jobOpeningSchema = z.object({
+    id: z.string().trim().max(120).optional(),
+    status: z.enum(['draft', 'published', 'closed']),
+    titleEn: z.string().trim().min(2).max(200),
+    titleAr: z.string().trim().min(2).max(200),
+    departmentEn: z.string().trim().max(160).optional().default(''),
+    departmentAr: z.string().trim().max(160).optional().default(''),
+    locationEn: z.string().trim().max(160).optional().default(''),
+    locationAr: z.string().trim().max(160).optional().default(''),
+    employmentType: z.enum(['full_time', 'part_time', 'contract', 'internship']),
+    descriptionEn: z.string().trim().max(4000).optional().default(''),
+    descriptionAr: z.string().trim().max(4000).optional().default(''),
+  });
+
+  app.get('/api/admin/careers', async (req: Request, res: Response) => {
+    const admin = await verifyAdminBearerToken(req);
+    if (!admin) {
+      res.status(401).json({ error: 'Administrator authentication required.' });
+      return;
+    }
+    if (!isOwnerCaller(admin)) {
+      logForbiddenAttempt(admin, 'GET /api/admin/careers', 'careers');
+      res.status(403).json({ error: 'Website Owner access required.' });
+      return;
+    }
+    res.status(200).json({ openings: listAllJobOpenings() });
+  });
+
+  app.post('/api/admin/careers', async (req: Request, res: Response) => {
+    const admin = await verifyAdminBearerToken(req);
+    if (!admin) {
+      res.status(401).json({ error: 'Administrator authentication required.' });
+      return;
+    }
+    if (!isOwnerCaller(admin)) {
+      logForbiddenAttempt(admin, 'POST /api/admin/careers', 'careers');
+      res.status(403).json({ error: 'Website Owner access required.' });
+      return;
+    }
+    const parsed = jobOpeningSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid job opening payload.', details: parsed.error.flatten() });
+      return;
+    }
+    const saved = upsertJobOpening({
+      ...parsed.data,
+      updatedAt: new Date().toISOString(),
+    });
+    appendCmsAuditLog({
+      actorUid: admin.uid,
+      actorEmail: admin.email,
+      action: 'career_saved',
+      targetType: 'job_opening',
+      targetId: saved.id || saved.titleEn,
+      summary: `Saved opening ${saved.titleEn} (${saved.status})`,
+    });
+    res.status(200).json({ opening: saved });
+  });
+
+  app.delete('/api/admin/careers/:id', async (req: Request, res: Response) => {
+    const admin = await verifyAdminBearerToken(req);
+    if (!admin) {
+      res.status(401).json({ error: 'Administrator authentication required.' });
+      return;
+    }
+    if (!isOwnerCaller(admin)) {
+      logForbiddenAttempt(admin, 'DELETE /api/admin/careers', 'careers');
+      res.status(403).json({ error: 'Website Owner access required.' });
+      return;
+    }
+    const id = String(req.params.id || '').trim();
+    if (!id) {
+      res.status(400).json({ error: 'Missing vacancy ID.' });
+      return;
+    }
+    const removed = removeJobOpening(id);
+    if (!removed) {
+      res.status(404).json({ error: 'Vacancy not found.' });
+      return;
+    }
+    appendCmsAuditLog({
+      actorUid: admin.uid,
+      actorEmail: admin.email,
+      action: 'career_deleted',
+      targetType: 'job_opening',
+      targetId: id,
+      summary: `Deleted job opening ${id}`,
+    });
+    res.status(200).json({ ok: true });
+  });
+
   app.get('/api/admin/audit-logs', async (req: Request, res: Response) => {
     const admin = await verifyAdminBearerToken(req);
     if (!admin) {
@@ -2039,6 +2366,16 @@ async function startServer() {
       port: PORT,
       env: isProduction ? 'production' : 'development',
     });
+  });
+
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    safeLog('error', 'server_listen_failed', {
+      host: '0.0.0.0',
+      port: PORT,
+      code: err.code || 'UNKNOWN',
+      message: err.message,
+    });
+    process.exit(1);
   });
 
   const shutdown = (signal: string) => {

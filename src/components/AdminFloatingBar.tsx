@@ -1,4 +1,4 @@
-import { BookOpen, Eye, EyeOff, Inbox, LayoutDashboard, LogOut, Pencil, Shield } from 'lucide-react';
+import { BookOpen, Eye, EyeOff, LayoutDashboard, LogOut, Pencil, Shield } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { canEditContent } from '../utils/catalogHelpers';
 
@@ -7,7 +7,6 @@ export function AdminFloatingBar() {
     locale,
     isAuthenticatedAdmin,
     ownerSession,
-    user,
     activeAdminRole,
     path,
     navigate,
@@ -19,21 +18,13 @@ export function AdminFloatingBar() {
     logout,
   } = useApp();
 
-  // Strictly invisible to public visitors
-  if (!isAuthenticatedAdmin) return null;
+  // Strictly invisible to public visitors and unauthorized users
+  if (!isAuthenticatedAdmin || !ownerSession) return null;
 
   const isAr = locale === 'ar';
   const onAdminPage = path.startsWith('/admin');
-  const actorLabel = ownerSession ? ownerSession.username : user?.email || 'admin';
+  const actorLabel = ownerSession.username;
   const canEditSite = canEditContent(activeAdminRole);
-  const roleLabel =
-    activeAdminRole === 'request_manager'
-      ? isAr
-        ? 'إدارة الطلبات'
-        : 'Requests'
-      : isAr
-        ? 'وضع الإدارة'
-        : 'Admin';
 
   return (
     <div
@@ -44,15 +35,11 @@ export function AdminFloatingBar() {
       <div className="pointer-events-auto bg-[#0B1F3A] text-white border border-[#5B21B6]/60 shadow-2xl px-3 sm:px-4 py-2 flex flex-wrap items-center justify-center gap-2 text-xs">
         <div className="flex items-center gap-2 pe-2 sm:border-e border-white/15">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#D8B4FE]">
-            {activeAdminRole === 'request_manager' ? (
-              <Inbox className="w-3.5 h-3.5" />
-            ) : (
-              <Shield className="w-3.5 h-3.5" />
-            )}
-            <span>{roleLabel}</span>
+            <Shield className="w-3.5 h-3.5" />
+            <span>{isAr ? 'وضع الإدارة' : 'Owner'}</span>
           </span>
           <span className="hidden md:inline text-slate-300 font-mono text-[11px]">
-            {actorLabel} ({activeAdminRole || 'staff'})
+            {actorLabel} (WEBSITE_OWNER)
           </span>
         </div>
 
@@ -79,15 +66,7 @@ export function AdminFloatingBar() {
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#174A8B] hover:bg-[#2563EB] text-white font-medium cursor-pointer"
           >
             <LayoutDashboard className="w-3.5 h-3.5" />
-            <span>
-              {activeAdminRole === 'request_manager'
-                ? isAr
-                  ? 'لوحة الطلبات'
-                  : 'Requests Dashboard'
-                : isAr
-                  ? 'لوحة الإدارة'
-                  : 'Admin View'}
-            </span>
+            <span>{isAr ? 'لوحة الإدارة' : 'Admin View'}</span>
           </button>
         )}
 

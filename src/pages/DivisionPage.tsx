@@ -101,7 +101,14 @@ export function DivisionPage({ slug }: DivisionPageProps) {
           <div className="mt-8 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => navigate('/rfp')}
+              onClick={() => {
+                const targetService = list[0]?.id;
+                navigate(
+                  targetService
+                    ? `/rfp?service=${encodeURIComponent(targetService)}&division=${encodeURIComponent(division.id)}`
+                    : `/rfp?division=${encodeURIComponent(division.id)}`
+                );
+              }}
               className="inline-flex items-center gap-2 px-6 py-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors cursor-pointer"
             >
               <span>{t.servicesPage.requestProposal}</span>
@@ -286,7 +293,14 @@ export function DivisionPage({ slug }: DivisionPageProps) {
           <div className="flex flex-wrap gap-3 shrink-0">
             <button
               type="button"
-              onClick={() => navigate('/rfp')}
+              onClick={() => {
+                const targetService = list[0]?.id;
+                navigate(
+                  targetService
+                    ? `/rfp?service=${encodeURIComponent(targetService)}&division=${encodeURIComponent(division.id)}`
+                    : `/rfp?division=${encodeURIComponent(division.id)}`
+                );
+              }}
               className="px-6 py-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors cursor-pointer"
             >
               {t.servicesPage.requestProposal}

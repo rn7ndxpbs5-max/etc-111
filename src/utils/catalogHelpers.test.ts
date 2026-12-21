@@ -164,12 +164,14 @@ test('getRelatedServices returns unique related services excluding self', () => 
   assert.equal(rel.some((s) => s.id === target.id), false);
 });
 
-test('RBAC helper guards enforce least-privilege roles', () => {
+test('RBAC helper guards enforce strict owner-only access', () => {
   assert.equal(canAdministerSite('owner'), true);
-  assert.equal(canAdministerSite('administrator'), true);
-  assert.equal(canAdministerSite('content_editor'), false);
-  assert.equal(canEditContent('content_editor'), true);
-  assert.equal(canEditContent('request_manager'), false);
-  assert.equal(canManageRequests('request_manager'), true);
-  assert.equal(canManageRequests('viewer'), false);
+  assert.equal(canEditContent('owner'), true);
+  assert.equal(canManageRequests('owner'), true);
+
+  for (const deniedRole of ['administrator', 'content_editor', 'request_manager', 'viewer', null] as const) {
+    assert.equal(canAdministerSite(deniedRole), false);
+    assert.equal(canEditContent(deniedRole), false);
+    assert.equal(canManageRequests(deniedRole), false);
+  }
 });

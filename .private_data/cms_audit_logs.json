@@ -1,0 +1,82 @@
+[
+  {
+    "id": "cmslog_1797854466369_zss75",
+    "actorUid": "account:moezat11",
+    "actorEmail": "moezat11",
+    "action": "owner_login",
+    "targetType": "auth",
+    "targetId": "moezat11",
+    "summary": "moezat11 (WEBSITE_OWNER) signed in.",
+    "createdAt": "2026-12-21T12:01:06.369Z"
+  },
+  {
+    "id": "cmslog_1797854449971_p4yyp",
+    "actorUid": "anonymous",
+    "actorEmail": "demo",
+    "action": "login_failed",
+    "targetType": "auth",
+    "targetId": "owner_login",
+    "summary": "Failed login attempt from IP 127.0.0.1.",
+    "createdAt": "2026-12-21T12:00:49.971Z"
+  },
+  {
+    "id": "cmslog_1797854449386_4k430",
+    "actorUid": "anonymous",
+    "actorEmail": "guest",
+    "action": "login_failed",
+    "targetType": "auth",
+    "targetId": "owner_login",
+    "summary": "Failed login attempt from IP 127.0.0.1.",
+    "createdAt": "2026-12-21T12:00:49.386Z"
+  },
+  {
+    "id": "cmslog_1797854449316_wmj5x",
+    "actorUid": "anonymous",
+    "actorEmail": "admin",
+    "action": "login_failed",
+    "targetType": "auth",
+    "targetId": "owner_login",
+    "summary": "Failed login attempt from IP 127.0.0.1.",
+    "createdAt": "2026-12-21T12:00:49.316Z"
+  },
+  {
+    "id": "cmslog_1797854449244_e52tr",
+    "actorUid": "anonymous",
+    "actorEmail": "etc.requests",
+    "action": "login_failed",
+    "targetType": "auth",
+    "targetId": "owner_login",
+    "summary": "Failed login attempt from IP 127.0.0.1.",
+    "createdAt": "2026-12-21T12:00:49.244Z"
+  },
+  {
+    "id": "cmslog_1797854449174_wd4xk",
+    "actorUid": "anonymous",
+    "actorEmail": "moezat11",
+    "action": "login_failed",
+    "targetType": "auth",
+    "targetId": "owner_login",
+    "summary": "Failed login attempt from IP 127.0.0.1.",
+    "createdAt": "2026-12-21T12:00:49.174Z"
+  },
+  {
+    "id": "cmslog_1797854348120_dsr8z",
+    "actorUid": "account:moezat11",
+    "actorEmail": "moezat11",
+    "action": "owner_login",
+    "targetType": "auth",
+    "targetId": "moezat11",
+    "summary": "moezat11 (WEBSITE_OWNER) signed in.",
+    "createdAt": "2026-12-21T11:59:08.120Z"
+  },
+  {
+    "id": "cmslog_1797854309073_q6tlm",
+    "actorUid": "account:moezat11",
+    "actorEmail": "moezat11",
+    "action": "owner_setup_completed",
+    "targetType": "auth",
+    "targetId": "moezat11",
+    "summary": "One-time WEBSITE_OWNER password initialized.",
+    "createdAt": "2026-12-21T11:58:29.073Z"
+  }
+]

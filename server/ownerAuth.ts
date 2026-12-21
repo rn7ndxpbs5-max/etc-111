@@ -1,25 +1,26 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { validateOwnerPassword } from '../src/utils/passwordPolicy.ts';
 
 export const OWNER_USERNAME = 'moezat11';
-export const REQUEST_MANAGER_USERNAME = 'etc.requests';
-export const REQUEST_MANAGER_DISPLAY_NAME = 'ETC Requests Manager';
-export const OWNER_DISPLAY_NAME = 'Website Owner';
+export const REQUEST_MANAGER_USERNAME = 'etc.requests'; // Permanently revoked legacy secondary username
+export const OWNER_DISPLAY_NAME = 'Mohamed Abdel Ghany';
 
-export type InternalAccountRole = 'WEBSITE_OWNER' | 'REQUEST_MANAGER';
+export type InternalAccountRole = 'WEBSITE_OWNER';
 
-const ALLOWED_USERNAMES = new Set([OWNER_USERNAME, REQUEST_MANAGER_USERNAME]);
 const OWNER_SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const SCRYPT_KEYLEN = 64;
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
+const DUMMY_PASSWORD_HASH = hashPasswordScrypt(crypto.randomBytes(24).toString('hex'));
 
 export interface StoredAccountRecord {
   username: string;
   displayName: string;
-  role: InternalAccountRole;
+  role: string;
   passwordHash: string; // scrypt$<saltHex>$<hashHex>
   active: boolean;
+  revokedAt?: string;
   mfaEnabled: boolean;
   mfaSecretBase32?: string;
   tokenVersion: number;
@@ -27,22 +28,20 @@ export interface StoredAccountRecord {
   updatedAt: string;
 }
 
-// Backward-compatible file wrapper: preserves legacy owner_auth.json fields seamlessly
 interface StoredAuthFile {
-  // Legacy top-level fields (read/migrated automatically if present)
   username?: string;
   passwordHash?: string;
   mfaEnabled?: boolean;
   mfaSecretBase32?: string;
   claimedAt?: string;
-  // Multi-account map (strictly at most 2 keys: moezat11, etc.requests)
-  accounts?: Partial<Record<typeof OWNER_USERNAME | typeof REQUEST_MANAGER_USERNAME, StoredAccountRecord>>;
+  accounts?: Record<string, StoredAccountRecord | undefined>;
 }
 
 export interface OwnerTokenPayload {
+  jti?: string;
   sub: string;
   displayName: string;
-  role: 'owner' | 'request_manager';
+  role: 'owner';
   accountRole: InternalAccountRole;
   provider: 'owner_password';
   tokenVersion: number;
@@ -53,22 +52,32 @@ export interface OwnerTokenPayload {
 export interface AccountSummary {
   username: string;
   displayName: string;
-  role: InternalAccountRole;
+  role: 'WEBSITE_OWNER' | 'REVOKED_SECONDARY';
   configured: boolean;
   active: boolean;
   mfaEnabled: boolean;
-  source: 'env' | 'claimed' | 'provisioned' | 'unconfigured';
+  source: 'env' | 'claimed' | 'revoked' | 'unconfigured';
   updatedAt?: string;
+  revokedAt?: string;
 }
 
 let dataDir = path.resolve(process.cwd(), '.private_data');
 let sessionSecret = process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+const revokedTokens = new Map<string, number>();
+
+function pruneRevokedTokens(nowMs: number = Date.now()): void {
+  for (const [id, exp] of revokedTokens.entries()) {
+    if (nowMs > exp) revokedTokens.delete(id);
+  }
+}
 
 export function configureOwnerAuth(opts: { dataDir?: string; sessionSecret?: string }) {
   if (opts.dataDir) dataDir = path.resolve(opts.dataDir);
   if (opts.sessionSecret && opts.sessionSecret.trim().length >= 16) {
     sessionSecret = opts.sessionSecret.trim();
   }
+  // Automatically revoke any legacy secondary account on startup/reconfigure
+  revokeLegacySecondaryAccounts();
 }
 
 function getAuthFilePath(): string {
@@ -79,20 +88,8 @@ export function normalizeUsername(raw: string): string {
   return String(raw || '').trim().toLowerCase();
 }
 
-export function validateStrongPassword(password: string): { ok: boolean; error?: string } {
-  if (typeof password !== 'string' || password.length < 12) {
-    return { ok: false, error: 'Password must be at least 12 characters long.' };
-  }
-  if (password.length > 128) {
-    return { ok: false, error: 'Password must be 128 characters or fewer.' };
-  }
-  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^a-zA-Z0-9]/.test(password)) {
-    return {
-      ok: false,
-      error: 'Password must include uppercase, lowercase, number, and symbol characters.',
-    };
-  }
-  return { ok: true };
+export function validateStrongPassword(password: string): { ok: boolean; error?: string; code?: string } {
+  return validateOwnerPassword(password);
 }
 
 export function hashPasswordScrypt(password: string): string {
@@ -117,12 +114,22 @@ export function verifyPasswordScrypt(password: string, storedHash: string): bool
   }
 }
 
+/**
+ * Computes progressive backoff delay (ms) after consecutive failed login attempts.
+ * First failure: 0ms, 2nd: 500ms, 3rd: 1000ms, 4th: 2000ms, 5th+: 4000ms (capped at 5000ms).
+ */
+export function computeProgressiveDelayMs(failedAttempts: number): number {
+  if (!Number.isFinite(failedAttempts) || failedAttempts <= 1) return 0;
+  const raw = 500 * Math.pow(2, failedAttempts - 2);
+  return Math.min(5000, raw);
+}
+
 function readAuthFile(): StoredAuthFile {
   try {
     const fp = getAuthFilePath();
     if (!fs.existsSync(fp)) return { accounts: {} };
     const raw = JSON.parse(fs.readFileSync(fp, 'utf8')) as StoredAuthFile;
-    const accounts: NonNullable<StoredAuthFile['accounts']> = {};
+    const accounts: Record<string, StoredAccountRecord | undefined> = {};
 
     if (raw.accounts && typeof raw.accounts === 'object') {
       const ownerRec = raw.accounts[OWNER_USERNAME];
@@ -131,18 +138,20 @@ function readAuthFile(): StoredAuthFile {
           ...ownerRec,
           role: 'WEBSITE_OWNER',
           displayName: ownerRec.displayName || OWNER_DISPLAY_NAME,
-          active: ownerRec.active !== false,
+          active: true,
           tokenVersion: typeof ownerRec.tokenVersion === 'number' ? ownerRec.tokenVersion : 1,
         };
       }
-      const reqRec = raw.accounts[REQUEST_MANAGER_USERNAME];
-      if (reqRec && reqRec.username === REQUEST_MANAGER_USERNAME) {
-        accounts[REQUEST_MANAGER_USERNAME] = {
-          ...reqRec,
-          role: 'REQUEST_MANAGER',
-          displayName: reqRec.displayName || REQUEST_MANAGER_DISPLAY_NAME,
-          active: reqRec.active !== false,
-          tokenVersion: typeof reqRec.tokenVersion === 'number' ? reqRec.tokenVersion : 1,
+      // Preserve any legacy secondary account metadata ONLY as permanently revoked/inactive
+      for (const [k, rec] of Object.entries(raw.accounts)) {
+        if (k === OWNER_USERNAME || !rec) continue;
+        accounts[k] = {
+          ...rec,
+          active: false,
+          mfaEnabled: false,
+          mfaSecretBase32: undefined,
+          revokedAt: rec.revokedAt || new Date().toISOString(),
+          tokenVersion: typeof rec.tokenVersion === 'number' ? rec.tokenVersion : 1,
         };
       }
     }
@@ -174,12 +183,21 @@ function writeAuthFile(file: StoredAuthFile): void {
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   }
-  const cleanAccounts: NonNullable<StoredAuthFile['accounts']> = {};
+  const cleanAccounts: Record<string, StoredAccountRecord> = {};
   if (file.accounts?.[OWNER_USERNAME]) {
-    cleanAccounts[OWNER_USERNAME] = file.accounts[OWNER_USERNAME];
+    cleanAccounts[OWNER_USERNAME] = file.accounts[OWNER_USERNAME]!;
   }
-  if (file.accounts?.[REQUEST_MANAGER_USERNAME]) {
-    cleanAccounts[REQUEST_MANAGER_USERNAME] = file.accounts[REQUEST_MANAGER_USERNAME];
+  // Keep secondary entries strictly revoked/inactive without usable password hashes
+  for (const [k, rec] of Object.entries(file.accounts || {})) {
+    if (k === OWNER_USERNAME || !rec) continue;
+    cleanAccounts[k] = {
+      ...rec,
+      passwordHash: '',
+      active: false,
+      mfaEnabled: false,
+      mfaSecretBase32: undefined,
+      revokedAt: rec.revokedAt || new Date().toISOString(),
+    };
   }
   const fp = getAuthFilePath();
   const tmp = `${fp}.tmp.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
@@ -187,79 +205,97 @@ function writeAuthFile(file: StoredAuthFile): void {
   fs.renameSync(tmp, fp);
 }
 
-export function loadStoredOwnerAuth(): StoredAccountRecord | null {
-  return readAuthFile().accounts?.[OWNER_USERNAME] || null;
+/**
+ * Revokes and disables etc.requests (and any non-owner legacy entry) immediately,
+ * bumping tokenVersion and clearing password/MFA secrets while preserving owner credentials.
+ */
+export function revokeLegacySecondaryAccounts(): boolean {
+  const fp = getAuthFilePath();
+  if (!fs.existsSync(fp)) return false;
+  try {
+    const raw = JSON.parse(fs.readFileSync(fp, 'utf8')) as StoredAuthFile;
+    if (!raw.accounts || typeof raw.accounts !== 'object') return false;
+    let changed = false;
+    const now = new Date().toISOString();
+    const nextAccounts: Record<string, StoredAccountRecord> = {};
+
+    for (const [k, rec] of Object.entries(raw.accounts)) {
+      if (!rec) continue;
+      if (k === OWNER_USERNAME) {
+        nextAccounts[OWNER_USERNAME] = rec;
+      } else {
+        const needsRevoke =
+          rec.active !== false ||
+          Boolean(rec.passwordHash) ||
+          rec.mfaEnabled ||
+          Boolean(rec.mfaSecretBase32) ||
+          !rec.revokedAt;
+        if (needsRevoke) {
+          changed = true;
+          nextAccounts[k] = {
+            ...rec,
+            passwordHash: '',
+            active: false,
+            mfaEnabled: false,
+            mfaSecretBase32: undefined,
+            revokedAt: rec.revokedAt || now,
+            tokenVersion: (typeof rec.tokenVersion === 'number' ? rec.tokenVersion : 1) + 1,
+            updatedAt: now,
+          };
+        } else {
+          nextAccounts[k] = rec;
+        }
+      }
+    }
+
+    if (changed) {
+      writeAuthFile({ accounts: nextAccounts });
+    }
+    return changed;
+  } catch {
+    return false;
+  }
 }
 
-export function getEffectiveAccountAuth(usernameRaw: string): {
+export function getEffectiveOwnerAuth(): {
   username: string;
   displayName: string;
   role: InternalAccountRole;
-  source: 'env' | 'claimed' | 'provisioned' | 'unconfigured';
+  source: 'env' | 'claimed' | 'unconfigured';
   passwordHash: string | null;
   active: boolean;
   mfaEnabled: boolean;
   mfaSecretBase32?: string;
   tokenVersion: number;
   updatedAt?: string;
-} | null {
-  const username = normalizeUsername(usernameRaw);
-  if (!ALLOWED_USERNAMES.has(username)) return null;
-
+} {
   const file = readAuthFile();
-  const rec = file.accounts?.[username as typeof OWNER_USERNAME | typeof REQUEST_MANAGER_USERNAME] || null;
+  const rec = file.accounts?.[OWNER_USERNAME] || null;
+  const envHash = process.env.ETC_OWNER_PASSWORD_HASH?.trim();
 
-  if (username === OWNER_USERNAME) {
-    const envHash = process.env.ETC_OWNER_PASSWORD_HASH?.trim();
-    if (envHash && envHash.startsWith('scrypt$')) {
-      return {
-        username: OWNER_USERNAME,
-        displayName: rec?.displayName || OWNER_DISPLAY_NAME,
-        role: 'WEBSITE_OWNER',
-        source: 'env',
-        passwordHash: envHash,
-        active: true,
-        mfaEnabled: Boolean(rec?.mfaEnabled && rec?.mfaSecretBase32),
-        mfaSecretBase32: rec?.mfaSecretBase32,
-        tokenVersion: rec?.tokenVersion || 1,
-        updatedAt: rec?.updatedAt,
-      };
-    }
-    if (rec && rec.passwordHash) {
-      return {
-        username: OWNER_USERNAME,
-        displayName: rec.displayName || OWNER_DISPLAY_NAME,
-        role: 'WEBSITE_OWNER',
-        source: 'claimed',
-        passwordHash: rec.passwordHash,
-        active: true, // Owner account cannot be locked out by suspension toggle
-        mfaEnabled: Boolean(rec.mfaEnabled && rec.mfaSecretBase32),
-        mfaSecretBase32: rec.mfaSecretBase32,
-        tokenVersion: rec.tokenVersion || 1,
-        updatedAt: rec.updatedAt,
-      };
-    }
+  if (envHash && envHash.startsWith('scrypt$')) {
     return {
       username: OWNER_USERNAME,
-      displayName: OWNER_DISPLAY_NAME,
+      displayName: rec?.displayName || OWNER_DISPLAY_NAME,
       role: 'WEBSITE_OWNER',
-      source: 'unconfigured',
-      passwordHash: null,
-      active: false,
-      mfaEnabled: false,
-      tokenVersion: 1,
+      source: 'env',
+      passwordHash: envHash,
+      active: true,
+      mfaEnabled: Boolean(rec?.mfaEnabled && rec?.mfaSecretBase32),
+      mfaSecretBase32: rec?.mfaSecretBase32,
+      tokenVersion: rec?.tokenVersion || 1,
+      updatedAt: rec?.updatedAt,
     };
   }
 
-  // Account 2: etc.requests (REQUEST_MANAGER) — owner-provisioned ONLY
   if (rec && rec.passwordHash) {
     return {
-      username: REQUEST_MANAGER_USERNAME,
-      displayName: rec.displayName || REQUEST_MANAGER_DISPLAY_NAME,
-      role: 'REQUEST_MANAGER',
-      source: 'provisioned',
+      username: OWNER_USERNAME,
+      displayName: rec.displayName || OWNER_DISPLAY_NAME,
+      role: 'WEBSITE_OWNER',
+      source: 'claimed',
       passwordHash: rec.passwordHash,
-      active: rec.active !== false,
+      active: true,
       mfaEnabled: Boolean(rec.mfaEnabled && rec.mfaSecretBase32),
       mfaSecretBase32: rec.mfaSecretBase32,
       tokenVersion: rec.tokenVersion || 1,
@@ -268,9 +304,9 @@ export function getEffectiveAccountAuth(usernameRaw: string): {
   }
 
   return {
-    username: REQUEST_MANAGER_USERNAME,
-    displayName: REQUEST_MANAGER_DISPLAY_NAME,
-    role: 'REQUEST_MANAGER',
+    username: OWNER_USERNAME,
+    displayName: OWNER_DISPLAY_NAME,
+    role: 'WEBSITE_OWNER',
     source: 'unconfigured',
     passwordHash: null,
     active: false,
@@ -279,46 +315,54 @@ export function getEffectiveAccountAuth(usernameRaw: string): {
   };
 }
 
-/**
- * Env override (`ETC_OWNER_PASSWORD_HASH`) always takes precedence over a claimed local hash.
- * If neither is set, one-time owner provisioning is open until claimed once.
- */
-export function getEffectiveOwnerAuth() {
-  const owner = getEffectiveAccountAuth(OWNER_USERNAME)!;
-  return {
-    source: owner.source === 'env' ? 'env' : owner.source === 'claimed' ? 'claimed' : 'unconfigured',
-    passwordHash: owner.passwordHash,
-    mfaEnabled: owner.mfaEnabled,
-    mfaSecretBase32: owner.mfaSecretBase32,
-  } as const;
+export function getEffectiveAccountAuth(usernameRaw: string) {
+  if (normalizeUsername(usernameRaw) !== OWNER_USERNAME) return null;
+  return getEffectiveOwnerAuth();
 }
 
 export function listInternalAccountSummaries(): AccountSummary[] {
-  return [OWNER_USERNAME, REQUEST_MANAGER_USERNAME].map((u) => {
-    const eff = getEffectiveAccountAuth(u)!;
-    return {
-      username: eff.username,
-      displayName: eff.displayName,
-      role: eff.role,
-      configured: eff.source !== 'unconfigured',
-      active: eff.active,
-      mfaEnabled: eff.mfaEnabled,
-      source: eff.source,
-      updatedAt: eff.updatedAt,
-    };
-  });
+  const owner = getEffectiveOwnerAuth();
+  const summaries: AccountSummary[] = [
+    {
+      username: owner.username,
+      displayName: owner.displayName,
+      role: 'WEBSITE_OWNER',
+      configured: owner.source !== 'unconfigured',
+      active: owner.active,
+      mfaEnabled: owner.mfaEnabled,
+      source: owner.source,
+      updatedAt: owner.updatedAt,
+    },
+  ];
+  const file = readAuthFile();
+  const revoked = file.accounts?.[REQUEST_MANAGER_USERNAME];
+  if (revoked) {
+    summaries.push({
+      username: REQUEST_MANAGER_USERNAME,
+      displayName: revoked.displayName || 'ETC Requests Manager (Revoked)',
+      role: 'REVOKED_SECONDARY',
+      configured: false,
+      active: false,
+      mfaEnabled: false,
+      source: 'revoked',
+      updatedAt: revoked.updatedAt,
+      revokedAt: revoked.revokedAt,
+    });
+  }
+  return summaries;
 }
 
 export function claimInitialOwnerPassword(username: string, password: string): {
   ok: boolean;
   error?: string;
 } {
-  if (normalizeUsername(username) !== OWNER_USERNAME) {
-    return { ok: false, error: 'Invalid owner username.' };
-  }
-  const eff = getEffectiveAccountAuth(OWNER_USERNAME)!;
+  const eff = getEffectiveOwnerAuth();
   if (eff.source !== 'unconfigured') {
     return { ok: false, error: 'Owner account has already been configured.' };
+  }
+  if (normalizeUsername(username) !== OWNER_USERNAME) {
+    // Generic message to prevent leaking the expected owner username
+    return { ok: false, error: 'Invalid setup credentials.' };
   }
   const strength = validateStrongPassword(password);
   if (!strength.ok) return strength;
@@ -341,87 +385,19 @@ export function claimInitialOwnerPassword(username: string, password: string): {
   return { ok: true };
 }
 
-/**
- * Owner-controlled provisioning/reset of the second account (`etc.requests`).
- * Never allows creating any username other than `etc.requests`.
- * Enforces a distinct password from `moezat11`.
- */
-export function provisionOrResetRequestManager(opts: {
-  password: string;
-  active?: boolean;
-  displayName?: string;
-}): { ok: boolean; error?: string; account?: AccountSummary } {
-  const strength = validateStrongPassword(opts.password);
-  if (!strength.ok) return strength;
-
-  // Enforce separate password from owner account
-  const owner = getEffectiveAccountAuth(OWNER_USERNAME);
-  if (owner?.passwordHash && verifyPasswordScrypt(opts.password, owner.passwordHash)) {
-    return {
-      ok: false,
-      error: 'Request Manager password must be different from the Website Owner password.',
-    };
-  }
-
-  const now = new Date().toISOString();
-  const file = readAuthFile();
-  file.accounts = file.accounts || {};
-  const existing = file.accounts[REQUEST_MANAGER_USERNAME];
-  file.accounts[REQUEST_MANAGER_USERNAME] = {
-    username: REQUEST_MANAGER_USERNAME,
-    displayName: (opts.displayName || existing?.displayName || REQUEST_MANAGER_DISPLAY_NAME).trim().slice(0, 80),
-    role: 'REQUEST_MANAGER',
-    passwordHash: hashPasswordScrypt(opts.password),
-    active: opts.active !== undefined ? opts.active : existing ? existing.active : true,
-    mfaEnabled: existing ? existing.mfaEnabled : false,
-    mfaSecretBase32: existing?.mfaSecretBase32,
-    tokenVersion: (existing?.tokenVersion || 0) + 1,
-    createdAt: existing?.createdAt || now,
-    updatedAt: now,
-  };
-  writeAuthFile(file);
-
-  const summary = listInternalAccountSummaries().find((a) => a.username === REQUEST_MANAGER_USERNAME)!;
-  return { ok: true, account: summary };
-}
-
-export function setRequestManagerActive(active: boolean): {
-  ok: boolean;
-  error?: string;
-  account?: AccountSummary;
-} {
-  const file = readAuthFile();
-  const existing = file.accounts?.[REQUEST_MANAGER_USERNAME];
-  if (!existing || !existing.passwordHash) {
-    return { ok: false, error: 'The etc.requests account has not been provisioned yet.' };
-  }
-  file.accounts = file.accounts || {};
-  file.accounts[REQUEST_MANAGER_USERNAME] = {
-    ...existing,
-    active,
-    // Increment tokenVersion so suspended accounts lose access immediately
-    tokenVersion: (existing.tokenVersion || 1) + 1,
-    updatedAt: new Date().toISOString(),
-  };
-  writeAuthFile(file);
-  const summary = listInternalAccountSummaries().find((a) => a.username === REQUEST_MANAGER_USERNAME)!;
-  return { ok: true, account: summary };
-}
-
 export function changeAccountPassword(opts: {
   username: string;
   currentPassword: string;
   newPassword: string;
 }): { ok: boolean; error?: string; newTokenVersion?: number } {
-  const username = normalizeUsername(opts.username);
-  if (!ALLOWED_USERNAMES.has(username)) {
-    return { ok: false, error: 'Account not found.' };
+  if (normalizeUsername(opts.username) !== OWNER_USERNAME) {
+    return { ok: false, error: 'Unauthorized account.' };
   }
-  const eff = getEffectiveAccountAuth(username);
-  if (!eff || !eff.passwordHash) {
-    return { ok: false, error: 'Account is not configured.' };
+  const eff = getEffectiveOwnerAuth();
+  if (!eff.passwordHash) {
+    return { ok: false, error: 'Owner account is not configured.' };
   }
-  if (username === OWNER_USERNAME && eff.source === 'env') {
+  if (eff.source === 'env') {
     return {
       ok: false,
       error: 'Owner password is managed by server environment variable ETC_OWNER_PASSWORD_HASH.',
@@ -437,27 +413,17 @@ export function changeAccountPassword(opts: {
     return { ok: false, error: 'New password must be different from your current password.' };
   }
 
-  // Enforce distinct passwords between the two accounts
-  const otherUsername = username === OWNER_USERNAME ? REQUEST_MANAGER_USERNAME : OWNER_USERNAME;
-  const other = getEffectiveAccountAuth(otherUsername);
-  if (other?.passwordHash && verifyPasswordScrypt(opts.newPassword, other.passwordHash)) {
-    return {
-      ok: false,
-      error: 'Both accounts must use separate, distinct passwords.',
-    };
-  }
-
   const now = new Date().toISOString();
   const file = readAuthFile();
   file.accounts = file.accounts || {};
-  const existing = file.accounts[username as typeof OWNER_USERNAME | typeof REQUEST_MANAGER_USERNAME];
+  const existing = file.accounts[OWNER_USERNAME];
   const nextVersion = (existing?.tokenVersion || 1) + 1;
-  file.accounts[username as typeof OWNER_USERNAME | typeof REQUEST_MANAGER_USERNAME] = {
-    username,
+  file.accounts[OWNER_USERNAME] = {
+    username: OWNER_USERNAME,
     displayName: eff.displayName,
-    role: eff.role,
+    role: 'WEBSITE_OWNER',
     passwordHash: hashPasswordScrypt(opts.newPassword),
-    active: username === OWNER_USERNAME ? true : existing?.active !== false,
+    active: true,
     mfaEnabled: existing?.mfaEnabled || false,
     mfaSecretBase32: existing?.mfaSecretBase32,
     tokenVersion: nextVersion,
@@ -468,17 +434,21 @@ export function changeAccountPassword(opts: {
   return { ok: true, newTokenVersion: nextVersion };
 }
 
+/**
+ * Verifies strictly the single authorized owner account (`moezat11`).
+ * Always performs an scrypt verification even for unknown/revoked usernames
+ * and returns a generic error message to prevent username enumeration.
+ */
 export function verifyAccountCredentials(opts: {
   username: string;
   password: string;
-}): { ok: boolean; error?: string; account?: NonNullable<ReturnType<typeof getEffectiveAccountAuth>> } {
+}): { ok: boolean; error?: string; account?: ReturnType<typeof getEffectiveOwnerAuth> } {
   const username = normalizeUsername(opts.username);
-  const eff = getEffectiveAccountAuth(username);
-  if (!eff || eff.source === 'unconfigured' || !eff.passwordHash) {
+  const eff = getEffectiveOwnerAuth();
+  if (username !== OWNER_USERNAME || eff.source === 'unconfigured' || !eff.passwordHash || !eff.active) {
+    // Perform dummy scrypt check to equalize timing against valid owner checks
+    verifyPasswordScrypt(opts.password || '', DUMMY_PASSWORD_HASH);
     return { ok: false, error: 'Invalid username or password.' };
-  }
-  if (!eff.active) {
-    return { ok: false, error: 'This account is currently disabled.' };
   }
   if (!verifyPasswordScrypt(opts.password, eff.passwordHash)) {
     return { ok: false, error: 'Invalid username or password.' };
@@ -486,19 +456,18 @@ export function verifyAccountCredentials(opts: {
   return { ok: true, account: eff };
 }
 
-export function signAccountToken(
-  usernameRaw: string,
-  nowMs: number = Date.now()
-): { token: string; expiresAt: string; payload: OwnerTokenPayload } {
-  const eff = getEffectiveAccountAuth(usernameRaw);
-  if (!eff) {
-    throw new Error('Cannot issue token for unknown account.');
-  }
+export function signOwnerToken(nowMs: number = Date.now()): {
+  token: string;
+  expiresAt: string;
+  payload: OwnerTokenPayload;
+} {
+  const eff = getEffectiveOwnerAuth();
   const payload: OwnerTokenPayload = {
-    sub: eff.username,
+    jti: crypto.randomBytes(16).toString('hex'),
+    sub: OWNER_USERNAME,
     displayName: eff.displayName,
-    role: eff.role === 'WEBSITE_OWNER' ? 'owner' : 'request_manager',
-    accountRole: eff.role,
+    role: 'owner',
+    accountRole: 'WEBSITE_OWNER',
     provider: 'owner_password',
     tokenVersion: eff.tokenVersion,
     iat: nowMs,
@@ -513,9 +482,11 @@ export function signAccountToken(
   };
 }
 
-export function signOwnerToken(nowMs: number = Date.now()): { token: string; expiresAt: string } {
-  const { token, expiresAt } = signAccountToken(OWNER_USERNAME, nowMs);
-  return { token, expiresAt };
+export function signAccountToken(usernameRaw: string, nowMs: number = Date.now()) {
+  if (normalizeUsername(usernameRaw) !== OWNER_USERNAME) {
+    throw new Error('Only the authorized Website Owner account may receive session tokens.');
+  }
+  return signOwnerToken(nowMs);
 }
 
 export function verifyOwnerToken(token: string, nowMs: number = Date.now()): OwnerTokenPayload | null {
@@ -531,25 +502,98 @@ export function verifyOwnerToken(token: string, nowMs: number = Date.now()): Own
   try {
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as OwnerTokenPayload;
     if (
-      !ALLOWED_USERNAMES.has(payload.sub) ||
+      payload.sub !== OWNER_USERNAME ||
+      payload.accountRole !== 'WEBSITE_OWNER' ||
+      payload.role !== 'owner' ||
       payload.provider !== 'owner_password' ||
       typeof payload.exp !== 'number' ||
       nowMs > payload.exp
     ) {
       return null;
     }
-    const eff = getEffectiveAccountAuth(payload.sub);
-    if (!eff || eff.source === 'unconfigured' || !eff.active) {
+    const eff = getEffectiveOwnerAuth();
+    if (eff.source === 'unconfigured' || !eff.active) {
       return null;
     }
-    // Check live role & tokenVersion so password resets / suspensions revoke prior sessions immediately
-    if (eff.role !== payload.accountRole || eff.tokenVersion !== payload.tokenVersion) {
+    if (eff.tokenVersion !== payload.tokenVersion) {
+      return null;
+    }
+    pruneRevokedTokens(nowMs);
+    if (payload.jti && revokedTokens.has(payload.jti)) {
       return null;
     }
     return payload;
   } catch {
     return null;
   }
+}
+
+/**
+ * Immediately invalidates a single signed owner token on logout so it can no
+ * longer be reused before its TTL expires.
+ */
+export function revokeOwnerToken(token: string | null | undefined, nowMs: number = Date.now()): boolean {
+  if (!token) return false;
+  const payload = verifyOwnerToken(token, nowMs);
+  if (!payload) return false;
+  const key = payload.jti || crypto.createHash('sha256').update(token).digest('hex');
+  revokedTokens.set(key, payload.exp);
+  pruneRevokedTokens(nowMs);
+  return true;
+}
+
+/**
+ * Checks whether a cryptographically signed session token belongs to a revoked
+ * non-owner account (such as a previously issued `etc.requests` token) so the
+ * server can return 403 Forbidden and record an audit event.
+ */
+export function inspectRevokedSecondaryToken(token: string, nowMs: number = Date.now()): { username: string } | null {
+  if (typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+  const expectedSig = crypto.createHmac('sha256', sessionSecret).update(encoded).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      sub?: string;
+      exp?: number;
+      provider?: string;
+    };
+    if (
+      payload.provider === 'owner_password' &&
+      typeof payload.sub === 'string' &&
+      payload.sub !== OWNER_USERNAME &&
+      typeof payload.exp === 'number' &&
+      nowMs <= payload.exp
+    ) {
+      return { username: payload.sub };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Revokes all active owner sessions immediately by incrementing tokenVersion.
+ */
+export function revokeAllOwnerSessions(): number | null {
+  const file = readAuthFile();
+  const existing = file.accounts?.[OWNER_USERNAME];
+  if (!existing) return null;
+  const nextVersion = (existing.tokenVersion || 1) + 1;
+  file.accounts = file.accounts || {};
+  file.accounts[OWNER_USERNAME] = {
+    ...existing,
+    tokenVersion: nextVersion,
+    updatedAt: new Date().toISOString(),
+  };
+  writeAuthFile(file);
+  return nextVersion;
 }
 
 // --- Pure Node RFC 6238 TOTP (SHA-1, 6 digits, 30s step, Base32 secret) ---
@@ -622,18 +666,15 @@ export function verifyTotpCode(
   return false;
 }
 
-export function savePendingMfaSecretForAccount(usernameRaw: string, secretBase32: string): boolean {
-  const username = normalizeUsername(usernameRaw);
-  if (!ALLOWED_USERNAMES.has(username)) return false;
-  const key = username as typeof OWNER_USERNAME | typeof REQUEST_MANAGER_USERNAME;
+export function savePendingMfaSecret(secretBase32: string): boolean {
   const file = readAuthFile();
   file.accounts = file.accounts || {};
-  const existing = file.accounts[key];
+  const existing = file.accounts[OWNER_USERNAME];
   const now = new Date().toISOString();
 
   if (!existing) {
-    if (username !== OWNER_USERNAME) return false;
     const envHash = process.env.ETC_OWNER_PASSWORD_HASH?.trim() || '';
+    if (!envHash) return false;
     file.accounts[OWNER_USERNAME] = {
       username: OWNER_USERNAME,
       displayName: OWNER_DISPLAY_NAME,
@@ -647,7 +688,7 @@ export function savePendingMfaSecretForAccount(usernameRaw: string, secretBase32
       updatedAt: now,
     };
   } else {
-    file.accounts[key] = {
+    file.accounts[OWNER_USERNAME] = {
       ...existing,
       mfaSecretBase32: secretBase32,
       mfaEnabled: false,
@@ -658,14 +699,9 @@ export function savePendingMfaSecretForAccount(usernameRaw: string, secretBase32
   return true;
 }
 
-export function enableMfaForAccount(usernameRaw: string, code: string): { ok: boolean; error?: string } {
-  const username = normalizeUsername(usernameRaw);
-  if (!ALLOWED_USERNAMES.has(username)) {
-    return { ok: false, error: 'Account not found.' };
-  }
-  const key = username as typeof OWNER_USERNAME | typeof REQUEST_MANAGER_USERNAME;
+export function enableOwnerMfa(code: string): { ok: boolean; error?: string } {
   const file = readAuthFile();
-  const existing = file.accounts?.[key];
+  const existing = file.accounts?.[OWNER_USERNAME];
   if (!existing?.mfaSecretBase32) {
     return { ok: false, error: 'Start MFA setup first to generate a secret.' };
   }
@@ -673,35 +709,11 @@ export function enableMfaForAccount(usernameRaw: string, code: string): { ok: bo
     return { ok: false, error: 'Invalid 6-digit verification code.' };
   }
   file.accounts = file.accounts || {};
-  file.accounts[key] = {
+  file.accounts[OWNER_USERNAME] = {
     ...existing,
     mfaEnabled: true,
     updatedAt: new Date().toISOString(),
   };
   writeAuthFile(file);
   return { ok: true };
-}
-
-export function resetMfaForRequestManager(): { ok: boolean; error?: string } {
-  const file = readAuthFile();
-  const existing = file.accounts?.[REQUEST_MANAGER_USERNAME];
-  if (!existing) return { ok: false, error: 'Account not found.' };
-  file.accounts = file.accounts || {};
-  file.accounts[REQUEST_MANAGER_USERNAME] = {
-    ...existing,
-    mfaEnabled: false,
-    mfaSecretBase32: undefined,
-    tokenVersion: (existing.tokenVersion || 1) + 1,
-    updatedAt: new Date().toISOString(),
-  };
-  writeAuthFile(file);
-  return { ok: true };
-}
-
-export function savePendingMfaSecret(secretBase32: string): void {
-  savePendingMfaSecretForAccount(OWNER_USERNAME, secretBase32);
-}
-
-export function enableOwnerMfa(code: string): { ok: boolean; error?: string } {
-  return enableMfaForAccount(OWNER_USERNAME, code);
 }

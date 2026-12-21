@@ -52,7 +52,7 @@ export function ArticlesKnowledgeManager({ canEdit, canAdmin }: { canEdit: boole
     setErr(null);
     try {
       const headers = await getAdminBearerHeader();
-      const res = await fetch('/api/admin/articles', { headers });
+      const res = await fetch('/api/admin/articles', { headers, credentials: 'same-origin' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
       setRows(Array.isArray(data?.articles) ? data.articles : []);
@@ -76,6 +76,7 @@ export function ArticlesKnowledgeManager({ canEdit, canAdmin }: { canEdit: boole
       const headers = await getAdminBearerHeader();
       const res = await fetch('/api/admin/articles/import', {
         method: 'POST',
+        credentials: 'same-origin',
         headers,
       });
       const data = await res.json().catch(() => ({}));
@@ -106,6 +107,7 @@ export function ArticlesKnowledgeManager({ canEdit, canAdmin }: { canEdit: boole
     const headers = await getAdminBearerHeader();
     const res = await fetch('/api/admin/articles', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(payload),
     });
@@ -177,6 +179,7 @@ export function ArticlesKnowledgeManager({ canEdit, canAdmin }: { canEdit: boole
       const headers = await getAdminBearerHeader();
       const res = await fetch(`/api/admin/articles/${encodeURIComponent(idOrSlug)}`, {
         method: 'DELETE',
+        credentials: 'same-origin',
         headers,
       });
       if (!res.ok) throw new Error(`Delete failed (${res.status})`);

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   ClientRequestAttachment,
+  ClientRequestHistoryEvent,
   ClientRequestNote,
   ClientRequestRecord,
   ClientRequestReply,
@@ -69,9 +70,20 @@ function jobToRequestRecord(job: EmailNotificationJob): ClientRequestRecord {
       })),
     notes: [],
     replies: [],
+    history: [
+      {
+        id: `hist_${job.referenceId}_created`,
+        event: 'submitted',
+        actor: job.customerEmail,
+        summary: `Request submitted (${job.requestType.toUpperCase()}).`,
+        createdAt: job.createdAt,
+      },
+    ],
     notificationStatus: job.status,
     notificationMessageId: job.providerMessageId,
     notificationJobId: job.id,
+    notificationLastError: job.lastError,
+    notificationAdminAlert: Boolean(job.adminAlertTriggered),
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
   };
@@ -99,9 +111,20 @@ export function listClientRequests(notificationJobs: EmailNotificationJob[] = []
       attachments: rec.attachments || [],
       notes: rec.notes || [],
       replies: rec.replies || [],
+      history: rec.history || [
+        {
+          id: `hist_${rec.referenceId}_created`,
+          event: 'submitted',
+          actor: rec.customerEmail,
+          summary: `Request submitted (${rec.requestType.toUpperCase()}).`,
+          createdAt: rec.createdAt,
+        },
+      ],
       notificationStatus: job?.status ?? rec.notificationStatus,
       notificationMessageId: job?.providerMessageId ?? rec.notificationMessageId,
       notificationJobId: job?.id ?? rec.notificationJobId,
+      notificationLastError: job?.lastError ?? rec.notificationLastError,
+      notificationAdminAlert: job?.adminAlertTriggered ?? rec.notificationAdminAlert,
     });
   }
 
@@ -173,6 +196,15 @@ export function upsertClientRequestFromSubmission(input: {
     attachments: input.attachments || [],
     notes: [],
     replies: [],
+    history: [
+      {
+        id: `hist_${crypto.randomUUID()}`,
+        event: 'submitted',
+        actor: input.customerEmail,
+        summary: `Request submitted (${input.requestType.toUpperCase()})${input.serviceTitle ? ` — ${input.serviceTitle}` : ''}.`,
+        createdAt: now,
+      },
+    ],
     notificationStatus: input.notificationStatus,
     notificationMessageId: input.notificationMessageId,
     createdAt: now,
@@ -200,14 +232,28 @@ function ensureRecordInStore(
 export function updateClientRequestStatus(
   referenceId: string,
   status: UnifiedRequestStatus,
-  notificationJobs: EmailNotificationJob[] = []
+  notificationJobs: EmailNotificationJob[] = [],
+  actor = 'moezat11'
 ): ClientRequestRecord | null {
   const located = ensureRecordInStore(referenceId, notificationJobs);
   if (!located) return null;
   const now = new Date().toISOString();
+  const current = located.items[located.idx];
+  const prevStatus = current.status;
+  const nextHistory: ClientRequestHistoryEvent[] = [
+    {
+      id: `hist_${crypto.randomUUID()}`,
+      event: 'status_changed' as const,
+      actor,
+      summary: `Status changed from ${prevStatus} to ${status}.`,
+      createdAt: now,
+    },
+    ...(current.history || []),
+  ].slice(0, 150);
   located.items[located.idx] = {
-    ...located.items[located.idx],
+    ...current,
     status,
+    history: nextHistory,
     updatedAt: now,
   };
   writeRequestsFile(located.items);
@@ -230,9 +276,20 @@ export function addClientRequestNote(
     createdAt: now,
   };
   const current = located.items[located.idx];
+  const nextHistory: ClientRequestHistoryEvent[] = [
+    {
+      id: `hist_${crypto.randomUUID()}`,
+      event: 'note_added' as const,
+      actor: author,
+      summary: 'Added an internal follow-up note.',
+      createdAt: now,
+    },
+    ...(current.history || []),
+  ].slice(0, 150);
   const updated: ClientRequestRecord = {
     ...current,
     notes: [note, ...(current.notes || [])].slice(0, 100),
+    history: nextHistory,
     updatedAt: now,
   };
   located.items[located.idx] = updated;
@@ -271,11 +328,27 @@ export function recordClientRequestReply(
       ? 'responded'
       : current.status;
 
+  const now = new Date().toISOString();
+  const nextHistory: ClientRequestHistoryEvent[] = [
+    {
+      id: `hist_${crypto.randomUUID()}`,
+      event: reply.status === 'failed' ? ('reply_failed' as const) : ('reply_sent' as const),
+      actor: reply.sentBy,
+      summary:
+        reply.status === 'failed'
+          ? `Reply to ${reply.to} failed (${reply.subject}).`
+          : `Reply accepted for ${reply.to} (${reply.subject}).`,
+      createdAt: now,
+    },
+    ...(current.history || []),
+  ].slice(0, 150);
+
   const updated: ClientRequestRecord = {
     ...current,
     status: nextStatus,
     replies: nextReplies.slice(0, 100),
-    updatedAt: new Date().toISOString(),
+    history: nextHistory,
+    updatedAt: now,
   };
   located.items[located.idx] = updated;
   writeRequestsFile(located.items);

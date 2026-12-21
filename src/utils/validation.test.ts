@@ -4,6 +4,7 @@ import {
   contactSchema,
   generateIdempotencyKey,
   generateReferenceId,
+  inferCanonicalMimeType,
   isSafeHttpUrl,
   rfpStep1Schema,
   rfpStep2Schema,
@@ -61,8 +62,14 @@ test('contactSchema requires explicit privacy acknowledgement', () => {
   assert.equal(res.success, false);
 });
 
-test('validateUploadFile accepts allowed types under 10MB and blocks unsafe files', () => {
+test('validateUploadFile accepts allowed types under 10MB and blocks unsafe or mismatched files', () => {
   assert.equal(validateUploadFile({ name: 'brief.pdf', type: 'application/pdf', size: 1024 }).valid, true);
+  assert.equal(validateUploadFile({ name: 'contract.docx', type: '', size: 2048 }).valid, true);
+  assert.equal(
+    validateUploadFile({ name: 'schedule.xlsx', type: 'application/octet-stream', size: 4096 }).valid,
+    true
+  );
+  assert.equal(validateUploadFile({ name: 'fake.pdf', type: 'text/html', size: 512 }).valid, false);
   assert.equal(
     validateUploadFile({ name: 'script.exe', type: 'application/octet-stream', size: 512 }).valid,
     false
@@ -71,6 +78,15 @@ test('validateUploadFile accepts allowed types under 10MB and blocks unsafe file
     validateUploadFile({ name: 'huge.pdf', type: 'application/pdf', size: 15 * 1024 * 1024 }).valid,
     false
   );
+  assert.equal(
+    inferCanonicalMimeType('memo.docx', ''),
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  );
+  assert.equal(
+    inferCanonicalMimeType('data.xlsx', 'application/octet-stream'),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  assert.equal(inferCanonicalMimeType('fake.pdf', 'text/html'), 'text/html');
 });
 
 test('reference IDs and idempotency keys follow safe Firestore patterns', () => {

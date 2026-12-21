@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { DIVISION_GROUPS, SERVICE_DIVISIONS } from '../data/serviceCatalog';
 import { toTelHref, toWhatsAppHref, WHATSAPP_PREFILL } from '../utils/phone';
 import { BrandMark } from './BrandMark';
-import { createTripleClickState, registerLogoClick } from '../utils/cmsHelpers';
+import { createLogoClickState, registerLogoClick } from '../utils/cmsHelpers';
 
 export function Header() {
   const { locale, t, path, navigate, toggleLocale, setSearchOpen, siteSettings, setLoginModalOpen, isAuthenticatedAdmin, setAdminMode } = useApp();
@@ -16,7 +16,16 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
-  const logoClickRef = useRef(createTripleClickState());
+  const logoClickRef = useRef(createLogoClickState());
+  const logoNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const logoResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (logoNavTimerRef.current) clearTimeout(logoNavTimerRef.current);
+      if (logoResetTimerRef.current) clearTimeout(logoResetTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
@@ -72,11 +81,19 @@ export function Header() {
       </a>
 
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 h-[72px] flex items-center justify-between gap-6">
-        {/* Zone 1: Brand wordmark only (silent 5-click within 3s opens hidden auth) */}
+        {/* Zone 1: Brand wordmark only (silent 3-click within 2s opens hidden auth) */}
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault();
+            if (logoNavTimerRef.current) {
+              clearTimeout(logoNavTimerRef.current);
+              logoNavTimerRef.current = null;
+            }
+            if (logoResetTimerRef.current) {
+              clearTimeout(logoResetTimerRef.current);
+              logoResetTimerRef.current = null;
+            }
             const result = registerLogoClick(logoClickRef.current, Date.now());
             logoClickRef.current = result.nextState;
             setMegaOpen(false);
@@ -89,9 +106,18 @@ export function Header() {
               }
               return;
             }
-            navigate('/');
+            logoResetTimerRef.current = setTimeout(() => {
+              logoClickRef.current = createLogoClickState();
+              logoResetTimerRef.current = null;
+            }, 2000);
+            if (result.count === 1 && path !== '/') {
+              logoNavTimerRef.current = setTimeout(() => {
+                logoNavTimerRef.current = null;
+                navigate('/');
+              }, 380);
+            }
           }}
-          className="whitespace-nowrap shrink-0 focus-visible:outline-2 select-none"
+          className="whitespace-nowrap shrink-0 focus-visible:outline-2 select-none touch-manipulation"
         >
           <BrandMark />
         </a>

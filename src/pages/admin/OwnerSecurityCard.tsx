@@ -20,7 +20,11 @@ export function OwnerSecurityCard() {
     setMsg(null);
     try {
       const headers = await getAdminBearerHeader();
-      const res = await fetch('/api/auth/mfa/setup', { method: 'POST', headers });
+      const res = await fetch('/api/auth/mfa/setup', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers,
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Could not start MFA setup.');
       setSecret(data.secretBase32);
@@ -40,6 +44,7 @@ export function OwnerSecurityCard() {
       const headers = await getAdminBearerHeader();
       const res = await fetch('/api/auth/mfa/enable', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({ code: code.trim() }),
       });
@@ -109,8 +114,8 @@ export function OwnerSecurityCard() {
         <form onSubmit={confirmMfa} className="space-y-3 bg-slate-50 border border-slate-200 p-4">
           <p className="text-xs text-slate-700">
             {isAr
-              ? 'أضف هذا المفتاح يدويًا في Google Authenticator أو Authy أو 1Password:'
-              : 'Add this secret key manually in Google Authenticator, Authy, or 1Password:'}
+              ? 'أضف هذا المفتاح يدويًا في تطبيق المصادقة الخاص بك (مثل Authy أو 1Password أو أي تطبيق TOTP):'
+              : 'Add this secret key manually in your TOTP authenticator app (such as Authy, 1Password, or any standard authenticator):'}
           </p>
           <p className="font-mono text-sm font-semibold text-[#0B1F3A] bg-white border border-slate-300 p-2.5 select-all break-all">
             {secret}

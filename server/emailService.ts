@@ -60,12 +60,37 @@ export interface EmailConfigStatus {
   missing: string[];
 }
 
+export function ensureWritableDirectory(preferredDir: string | undefined, fallbackDir: string, label: string): string {
+  const candidates = preferredDir ? [path.resolve(preferredDir), path.resolve(fallbackDir)] : [path.resolve(fallbackDir)];
+  for (const dir of candidates) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      }
+      fs.accessSync(dir, fs.constants.W_OK);
+      if (preferredDir && dir !== path.resolve(preferredDir)) {
+        process.stderr.write(
+          `${JSON.stringify({
+            ts: new Date().toISOString(),
+            level: 'warn',
+            event: 'private_storage_dir_fallback',
+            label,
+            fallbackUsed: true,
+          })}\n`
+        );
+      }
+      return dir;
+    } catch {
+      // Try fallback directory if configured directory is not writable
+    }
+  }
+  return path.resolve(fallbackDir);
+}
+
 function resolvePrivateDataDir(): string {
   const configured = process.env.DATA_DIR?.trim() || process.env.STORAGE_DIR?.trim();
-  if (configured) {
-    return path.resolve(configured);
-  }
-  return path.resolve(__dirname, '..', '.private_data');
+  const fallback = path.resolve(__dirname, '..', '.private_data');
+  return ensureWritableDirectory(configured, fallback, 'data');
 }
 
 export const PRIVATE_DATA_DIR = resolvePrivateDataDir();
@@ -271,14 +296,16 @@ export function buildNotificationEmailHtml(job: EmailNotificationJob): string {
           .join('')}</ul>`
       : '<span style="color:#64748B;">No attachments provided</span>';
 
-  const row = (label: string, value: string) => `
+  const isAr = job.locale === 'ar';
+  const dir = isAr ? 'rtl' : 'ltr';
+  const row = (label: string, value: string, forceLtr = false) => `
     <tr>
-      <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;font-weight:600;color:#0B1F3A;width:190px;vertical-align:top;font-size:13px;">${escapeHtml(label)}</td>
-      <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;color:#172033;font-size:13px;line-height:1.5;">${escapeHtml(value)}</td>
+      <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;font-weight:600;color:#0B1F3A;width:190px;vertical-align:top;font-size:13px;text-align:${isAr ? 'right' : 'left'};">${escapeHtml(label)}</td>
+      <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;color:#172033;font-size:13px;line-height:1.5;text-align:${isAr ? 'right' : 'left'};${forceLtr ? 'direction:ltr;unicode-bidi:embed;' : ''}">${escapeHtml(value)}</td>
     </tr>`;
 
   return `
-  <div style="font-family:'Plus Jakarta Sans',Arial,sans-serif;background:#F5F7FA;padding:24px;color:#172033;">
+  <div style="font-family:'Plus Jakarta Sans',Arial,sans-serif;background:#F5F7FA;padding:24px;color:#172033;direction:${dir};">
     <div style="max-width:660px;margin:0 auto;background:#FFFFFF;border:1px solid #CBD5E1;">
       <div style="background:#0B1F3A;color:#FFFFFF;padding:24px 28px;">
         <p style="margin:0 0 6px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#93C5FD;">ETC — Egyptian For Consultations · Established 2009</p>
@@ -286,13 +313,13 @@ export function buildNotificationEmailHtml(job: EmailNotificationJob): string {
       </div>
       <div style="padding:24px 28px;">
         <table style="width:100%;border-collapse:collapse;border:1px solid #E2E8F0;">
-          ${row('Request Reference', job.referenceId)}
+          ${row('Request Reference', job.referenceId, true)}
           ${row('Request Type', formatRequestTypeLabel(job.requestType))}
           ${row('Request Status', 'NEW')}
           ${row('Client Name', job.customerName)}
           ${row('Company', job.companyName || '—')}
-          ${row('Email', job.customerEmail)}
-          ${row('Phone', job.phoneNumber || '—')}
+          ${row('Email', job.customerEmail, true)}
+          ${row('Phone', job.phoneNumber || '—', true)}
           ${row('Requested Service', job.serviceTitle || 'General Inquiry')}
           ${row('Submission Date', cairoTime)}
           ${row('Language', job.locale === 'ar' ? 'Arabic (AR)' : 'English (EN)')}
@@ -467,6 +494,16 @@ export async function attemptSendJob(jobId: string): Promise<EmailNotificationJo
       } else {
         freshJobs[freshIdx].adminAlertTriggered = true;
         freshJobs[freshIdx].adminAlertAt = nowIso;
+        process.stderr.write(
+          `${JSON.stringify({
+            ts: nowIso,
+            level: 'error',
+            event: 'email_notification_repeated_failure_alert',
+            jobId,
+            referenceId: freshJobs[freshIdx].referenceId,
+            attempts: freshJobs[freshIdx].attempts,
+          })}\n`
+        );
       }
       persistJobs(freshJobs);
       return freshJobs[freshIdx];
@@ -496,6 +533,16 @@ export async function attemptSendJob(jobId: string): Promise<EmailNotificationJo
     } else {
       freshJobs[freshIdx].adminAlertTriggered = true;
       freshJobs[freshIdx].adminAlertAt = nowIso;
+      process.stderr.write(
+        `${JSON.stringify({
+          ts: nowIso,
+          level: 'error',
+          event: 'email_notification_repeated_failure_alert',
+          jobId,
+          referenceId: freshJobs[freshIdx].referenceId,
+          attempts: freshJobs[freshIdx].attempts,
+        })}\n`
+      );
     }
     persistJobs(freshJobs);
     return freshJobs[freshIdx];

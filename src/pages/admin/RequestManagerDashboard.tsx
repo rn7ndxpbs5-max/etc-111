@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Download,
+  FileSpreadsheet,
   FileText,
+  History,
   Mail,
   MessageSquarePlus,
   RefreshCw,
@@ -18,6 +21,7 @@ import type {
   UnifiedRequestStatus,
 } from '../../types/domain';
 import { getAdminBearerHeader } from '../../utils/emailClient';
+import { formatCairoDateShort, formatCairoDateTime } from '../../utils/requestHelpers';
 import { OwnerSecurityCard } from './OwnerSecurityCard';
 import { PasswordChangeCard } from './AccountsManagerCard';
 
@@ -129,6 +133,7 @@ export function RequestManagerDashboard({
   const [replyKey, setReplyKey] = useState<string>(makeIdempotencyKey);
   const [replyBusy, setReplyBusy] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [retryingNotif, setRetryingNotif] = useState(false);
   const [activeSubView, setActiveSubView] = useState<'requests' | 'security'>('requests');
 
@@ -137,7 +142,7 @@ export function RequestManagerDashboard({
     setError(null);
     try {
       const headers = await getAdminBearerHeader();
-      const res = await fetch('/api/admin/requests', { headers });
+      const res = await fetch('/api/admin/requests', { headers, credentials: 'same-origin' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || (isAr ? 'تعذر تحميل الطلبات.' : 'Failed to load client requests.'));
@@ -221,6 +226,7 @@ export function RequestManagerDashboard({
       const headers = await getAdminBearerHeader();
       const res = await fetch(`/api/admin/requests/${encodeURIComponent(refId)}/status`, {
         method: 'PATCH',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({ status: nextStatus }),
       });
@@ -247,6 +253,7 @@ export function RequestManagerDashboard({
         `/api/admin/requests/${encodeURIComponent(selectedRequest.referenceId)}/notes`,
         {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', ...headers },
           body: JSON.stringify({ text: noteText.trim() }),
         }
@@ -283,6 +290,7 @@ export function RequestManagerDashboard({
         `/api/admin/requests/${encodeURIComponent(selectedRequest.referenceId)}/reply`,
         {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', ...headers },
           body: JSON.stringify({
             idempotencyKey: replyKey,
@@ -339,6 +347,7 @@ export function RequestManagerDashboard({
       const headers = await getAdminBearerHeader();
       const res = await fetch(`/api/admin/email-notifications/${encodeURIComponent(jobId)}/retry`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers,
       });
       const data = await res.json().catch(() => ({}));
@@ -361,7 +370,10 @@ export function RequestManagerDashboard({
     setError(null);
     try {
       const headers = await getAdminBearerHeader();
-      const res = await fetch(`/api/admin/files/${encodeURIComponent(fileId)}`, { headers });
+      const res = await fetch(`/api/admin/files/${encodeURIComponent(fileId)}`, {
+        headers,
+        credentials: 'same-origin',
+      });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data?.error || (isAr ? 'تعذر تنزيل المرفق.' : 'Unable to download attachment.'));
@@ -379,6 +391,47 @@ export function RequestManagerDashboard({
       setError(e instanceof Error ? e.message : 'Download failed.');
     } finally {
       setDownloadingId(null);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    setExportingCsv(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const headers = await getAdminBearerHeader();
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+      if (statusFilter !== 'all') params.set('status', statusFilter);
+      if (typeFilter !== 'all') params.set('type', typeFilter);
+      if (serviceFilter !== 'all') params.set('service', serviceFilter);
+      const qs = params.toString();
+      const res = await fetch(`/api/admin/requests/export${qs ? `?${qs}` : ''}`, {
+        headers,
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error || (isAr ? 'تعذر تصدير الطلبات.' : 'Failed to export client requests.'));
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `etc-client-requests-${formatCairoDateShort(new Date().toISOString())}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setFeedback(
+        isAr
+          ? 'تم تصدير سجلات الطلبات المصرح بها بصيغة CSV بنجاح.'
+          : 'Authorized client request records exported to CSV.'
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'CSV export failed.');
+    } finally {
+      setExportingCsv(false);
     }
   };
 
@@ -533,6 +586,16 @@ export function RequestManagerDashboard({
 
               <button
                 type="button"
+                onClick={() => void handleExportCsv()}
+                disabled={exportingCsv || filteredRequests.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#174A8B] bg-white hover:bg-[#174A8B] hover:text-white text-xs font-semibold text-[#174A8B] cursor-pointer disabled:opacity-50"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>{exportingCsv ? (isAr ? 'جاري التصدير...' : 'Exporting...') : (isAr ? 'تصدير CSV' : 'Export CSV')}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => void loadRequests()}
                 disabled={loading}
                 className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0B1F3A] cursor-pointer disabled:opacity-60"
@@ -617,7 +680,7 @@ export function RequestManagerDashboard({
                             </span>
                           </td>
                           <td className="py-3 px-4 text-[11px] text-slate-500 font-mono whitespace-nowrap hidden sm:table-cell">
-                            {rec.createdAt.slice(0, 10)}
+                            {formatCairoDateShort(rec.createdAt)}
                           </td>
                         </tr>
                       );
@@ -684,9 +747,9 @@ export function RequestManagerDashboard({
                       <p className="font-medium text-[#0B1F3A]">{selectedRequest.serviceTitle || '—'}</p>
                     </div>
                     <div>
-                      <p className="text-slate-500">{isAr ? 'تاريخ الاستلام' : 'Submitted On'}</p>
+                      <p className="text-slate-500">{isAr ? 'تاريخ الاستلام (القاهرة)' : 'Submitted On (Cairo)'}</p>
                       <p className="font-mono text-[#0B1F3A]">
-                        {selectedRequest.createdAt.slice(0, 16).replace('T', ' ')}
+                        {formatCairoDateTime(selectedRequest.createdAt, locale)}
                       </p>
                     </div>
                   </div>
@@ -716,35 +779,48 @@ export function RequestManagerDashboard({
 
                   {/* Email notification status & retry */}
                   {selectedRequest.notificationStatus && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-50 border border-slate-200 text-xs">
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span className="font-semibold text-[#0B1F3A]">
-                          {isAr ? 'حالة إشعار البريد:' : 'Email Notification:'}
-                        </span>
-                        <span
-                          className={`inline-flex px-2 py-0.5 border text-[10px] font-semibold uppercase ${DELIVERY_BADGE[selectedRequest.notificationStatus]}`}
-                        >
-                          {deliveryLabel(selectedRequest.notificationStatus)}
-                        </span>
-                        {selectedRequest.notificationMessageId && (
-                          <span className="font-mono text-[10px] text-slate-500">
-                            ID: {selectedRequest.notificationMessageId}
+                    <div className="space-y-2 p-3 bg-slate-50 border border-slate-200 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <span className="font-semibold text-[#0B1F3A]">
+                            {isAr ? 'حالة إشعار البريد:' : 'Email Notification:'}
                           </span>
-                        )}
-                      </div>
-                      {selectedRequest.notificationJobId &&
-                        (selectedRequest.notificationStatus === 'failed' ||
-                          selectedRequest.notificationStatus === 'pending') && (
-                          <button
-                            type="button"
-                            disabled={retryingNotif}
-                            onClick={() => void handleRetryNotification(selectedRequest.notificationJobId!)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#174A8B] text-[#174A8B] hover:bg-[#174A8B] hover:text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                          <span
+                            className={`inline-flex px-2 py-0.5 border text-[10px] font-semibold uppercase ${DELIVERY_BADGE[selectedRequest.notificationStatus]}`}
                           >
-                            <RefreshCw className={`w-3 h-3 ${retryingNotif ? 'animate-spin' : ''}`} />
-                            <span>{isAr ? 'إعادة الإرسال' : 'Retry Notification'}</span>
-                          </button>
-                        )}
+                            {deliveryLabel(selectedRequest.notificationStatus)}
+                          </span>
+                          {selectedRequest.notificationAdminAlert && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-red-300 bg-red-50 text-red-800 text-[10px] font-semibold">
+                              <AlertTriangle className="w-3 h-3" />
+                              {isAr ? 'تنبيه تكرار الفشل' : 'Repeated Failure Alert'}
+                            </span>
+                          )}
+                          {selectedRequest.notificationMessageId && (
+                            <span className="font-mono text-[10px] text-slate-500">
+                              ID: {selectedRequest.notificationMessageId}
+                            </span>
+                          )}
+                        </div>
+                        {selectedRequest.notificationJobId &&
+                          (selectedRequest.notificationStatus === 'failed' ||
+                            selectedRequest.notificationStatus === 'pending') && (
+                            <button
+                              type="button"
+                              disabled={retryingNotif}
+                              onClick={() => void handleRetryNotification(selectedRequest.notificationJobId!)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#174A8B] text-[#174A8B] hover:bg-[#174A8B] hover:text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              <RefreshCw className={`w-3 h-3 ${retryingNotif ? 'animate-spin' : ''}`} />
+                              <span>{isAr ? 'إعادة الإرسال' : 'Retry Notification'}</span>
+                            </button>
+                          )}
+                      </div>
+                      {selectedRequest.notificationLastError && (
+                        <p className="text-[11px] text-amber-800 leading-snug">
+                          {selectedRequest.notificationLastError}
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -887,7 +963,7 @@ export function RequestManagerDashboard({
                           </div>
                           <p className="text-slate-700 whitespace-pre-wrap break-words">{rep.body}</p>
                           <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 font-mono">
-                            <span>{rep.createdAt.slice(0, 16).replace('T', ' ')}</span>
+                            <span>{formatCairoDateTime(rep.createdAt, locale)}</span>
                             <span>{rep.sentBy}</span>
                             {rep.providerMessageId && <span>ID: {rep.providerMessageId}</span>}
                           </div>
@@ -936,7 +1012,33 @@ export function RequestManagerDashboard({
                         <li key={n.id} className="bg-slate-50 border border-slate-200 p-2.5 text-xs">
                           <p className="text-[#0B1F3A] whitespace-pre-wrap break-words">{n.text}</p>
                           <p className="text-[10px] text-slate-500 font-mono mt-1">
-                            {n.author} · {n.createdAt.slice(0, 16).replace('T', ' ')}
+                            {n.author} · {formatCairoDateTime(n.createdAt, locale)}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Request History Timeline */}
+                <div className="p-5 space-y-3">
+                  <h4 className="text-sm font-semibold text-[#0B1F3A] inline-flex items-center gap-1.5">
+                    <History className="w-4 h-4 text-[#174A8B]" />
+                    <span>
+                      {isAr ? 'سجل تاريخ الطلب' : 'Request History'} ({(selectedRequest.history || []).length})
+                    </span>
+                  </h4>
+                  {(selectedRequest.history || []).length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      {isAr ? 'لا توجد أحداث مسجلة بعد.' : 'No history events recorded yet.'}
+                    </p>
+                  ) : (
+                    <ul className="space-y-2 max-h-48 overflow-y-auto">
+                      {(selectedRequest.history || []).map((ev) => (
+                        <li key={ev.id} className="border-s-2 border-[#174A8B] ps-3 py-1 text-xs">
+                          <p className="text-[#0B1F3A] font-medium">{ev.summary}</p>
+                          <p className="text-[10px] text-slate-500 font-mono">
+                            {ev.actor} · {formatCairoDateTime(ev.createdAt, locale)}
                           </p>
                         </li>
                       ))}

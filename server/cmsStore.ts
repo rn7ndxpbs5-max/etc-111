@@ -3,6 +3,7 @@ import path from 'node:path';
 import type {
   ArticleRecord,
   AuditLogRecord,
+  JobOpeningRecord,
   ServiceItem,
   SiteContentBlock,
   SiteSettings,
@@ -154,6 +155,41 @@ export function upsertStoredServiceOverride(service: ServiceItem): ServiceItem {
   else list.push(next);
   writeJsonAtomic('service_overrides.json', list);
   return next;
+}
+
+// --- Job Openings Store (Server-backed for owner-only sessions) ---
+export function listAllJobOpenings(): JobOpeningRecord[] {
+  return readJsonFile<JobOpeningRecord[]>('job_openings.json', []);
+}
+
+export function listPublishedJobOpenings(): JobOpeningRecord[] {
+  return listAllJobOpenings().filter((j) => j.status === 'published');
+}
+
+export function upsertJobOpening(opening: JobOpeningRecord): JobOpeningRecord {
+  const list = listAllJobOpenings();
+  const id = (opening.id || `job_${Date.now()}`).trim();
+  const record: JobOpeningRecord = {
+    ...opening,
+    id,
+    updatedAt: new Date().toISOString(),
+  };
+  const idx = list.findIndex((j) => j.id === id);
+  if (idx >= 0) {
+    list[idx] = record;
+  } else {
+    list.unshift(record);
+  }
+  writeJsonAtomic('job_openings.json', list);
+  return record;
+}
+
+export function removeJobOpening(id: string): boolean {
+  const list = listAllJobOpenings();
+  const next = list.filter((j) => j.id !== id);
+  if (next.length === list.length) return false;
+  writeJsonAtomic('job_openings.json', next);
+  return true;
 }
 
 // --- Server Audit Log Store ---

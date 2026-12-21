@@ -1,15 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { auth } from '../../firebase/config';
 import {
   deleteArticle,
   fetchAllArticles,
-  fetchAllJobOpenings,
-  fetchAuditLogs,
   recordAuditLog,
   saveArticle,
   saveJobOpening,
-  saveSiteSettings,
 } from '../../firebase/repository';
 import type {
   ArticleCategory,
@@ -205,12 +203,20 @@ export function CareersManager({ canEdit }: { canEdit: boolean }) {
   const [editing, setEditing] = useState<JobOpeningRecord | null>(null);
   const [msg, setMsg] = useState('');
 
-  const load = () => {
-    fetchAllJobOpenings().then(setRows).catch(() => setMsg('Could not load openings.'));
+  const load = async () => {
+    try {
+      const headers = await getAdminBearerHeader();
+      const res = await fetch('/api/admin/careers', { headers, credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Could not load openings.');
+      setRows(Array.isArray(data.openings) ? data.openings : []);
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'Could not load openings.');
+    }
   };
 
   useEffect(() => {
-    load();
+    void load();
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -218,13 +224,46 @@ export function CareersManager({ canEdit }: { canEdit: boolean }) {
     if (!editing || !canEdit) return;
     const id = editing.id || `job_${Date.now()}`;
     try {
-      await saveJobOpening(id, editing);
-      await recordAuditLog('career_saved', 'job_opening', id, `Saved opening ${editing.titleEn} (${editing.status})`);
+      const headers = await getAdminBearerHeader();
+      const res = await fetch('/api/admin/careers', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ ...editing, id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Failed to save vacancy.');
+      if (auth.currentUser) {
+        await saveJobOpening(id, (data.opening as JobOpeningRecord) || editing).catch(() => undefined);
+        await recordAuditLog('career_saved', 'job_opening', id, `Saved opening ${editing.titleEn} (${editing.status})`).catch(
+          () => undefined
+        );
+      }
       setEditing(null);
       setMsg('Vacancy saved.');
-      load();
-    } catch {
-      setMsg('Failed to save vacancy.');
+      await load();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'Failed to save vacancy.');
+    }
+  };
+
+  const handleDelete = async (id?: string) => {
+    if (!id || !canEdit) return;
+    try {
+      const headers = await getAdminBearerHeader();
+      const res = await fetch(`/api/admin/careers/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers,
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error || 'Failed to delete vacancy.');
+      }
+      setMsg('Vacancy deleted.');
+      await load();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'Failed to delete vacancy.');
     }
   };
 
@@ -335,9 +374,20 @@ export function CareersManager({ canEdit }: { canEdit: boolean }) {
                 <p className="text-xs text-slate-500">{job.employmentType} · {job.status}</p>
               </div>
               {canEdit && (
-                <button type="button" onClick={() => setEditing(job)} className="text-xs underline text-[#174A8B] cursor-pointer">
-                  Edit
-                </button>
+                <div className="flex gap-3 text-xs">
+                  <button type="button" onClick={() => setEditing(job)} className="underline text-[#174A8B] cursor-pointer">
+                    Edit
+                  </button>
+                  {job.id && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(job.id)}
+                      className="underline text-red-700 cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           ))}
@@ -348,7 +398,7 @@ export function CareersManager({ canEdit }: { canEdit: boolean }) {
 }
 
 export function SettingsManager({ canAdmin }: { canAdmin: boolean }) {
-  const { siteSettings, setSiteSettingsState, ownerSession, user, staffRole } = useApp();
+  const { siteSettings, setSiteSettingsState } = useApp();
   const [form, setForm] = useState<SiteSettings>(siteSettings);
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
@@ -367,16 +417,13 @@ export function SettingsManager({ canAdmin }: { canAdmin: boolean }) {
       const headers = await getAdminBearerHeader();
       const res = await fetch('/api/admin/site-settings', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Save failed (${res.status})`);
       const saved = (data.settings || payload) as SiteSettings;
-      if (user && staffRole && !ownerSession) {
-        await saveSiteSettings(saved).catch(() => undefined);
-        await recordAuditLog('settings_updated', 'site_settings', 'primary', 'Updated verified site settings').catch(() => undefined);
-      }
       setSiteSettingsState(saved);
       setMsg('Verified site settings saved.');
     } catch (err) {
@@ -570,7 +617,6 @@ export function SettingsManager({ canAdmin }: { canAdmin: boolean }) {
 }
 
 export function AuditLogsViewer() {
-  const { ownerSession } = useApp();
   const [logs, setLogs] = useState<AuditLogRecord[]>([]);
   const [error, setError] = useState('');
 
@@ -579,26 +625,26 @@ export function AuditLogsViewer() {
     const load = async () => {
       try {
         const headers = await getAdminBearerHeader();
-        const apiRes = await fetch('/api/admin/audit-logs', { headers }).catch(() => null);
-        const apiLogs: AuditLogRecord[] =
-          apiRes && apiRes.ok ? (((await apiRes.json()).logs as AuditLogRecord[]) || []) : [];
-        let fsLogs: AuditLogRecord[] = [];
-        if (!ownerSession) {
-          fsLogs = await fetchAuditLogs().catch(() => []);
-        }
-        const merged = [...apiLogs, ...fsLogs].sort((a, b) =>
+        const apiRes = await fetch('/api/admin/audit-logs', {
+          headers,
+          credentials: 'same-origin',
+        });
+        if (!apiRes.ok) throw new Error('forbidden');
+        const data = await apiRes.json();
+        const apiLogs: AuditLogRecord[] = Array.isArray(data?.logs) ? data.logs : [];
+        const sorted = [...apiLogs].sort((a, b) =>
           (b.createdAt || '').localeCompare(a.createdAt || '')
         );
-        if (active) setLogs(merged);
+        if (active) setLogs(sorted);
       } catch {
-        if (active) setError('Audit logs require administrator privileges.');
+        if (active) setError('Audit logs require owner privileges.');
       }
     };
     void load();
     return () => {
       active = false;
     };
-  }, [ownerSession]);
+  }, []);
 
   if (error) return <p className="text-sm text-slate-600">{error}</p>;
   if (logs.length === 0) {

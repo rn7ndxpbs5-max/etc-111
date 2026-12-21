@@ -10,7 +10,7 @@ This website runs as a **standalone Node.js + Express + React (Vite)** applicati
 | --- | --- | --- |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS | Built to `dist/` |
 | Backend | Node.js 22, Express 4 | Bundled to `dist-server/server.mjs` in Docker |
-| Auth & Database | Firebase Auth (Google Sign-In) & Firestore | Project config in `firebase-applet-config.json` |
+| Auth & Database | Owner-only Username/Password (`moezat11`) + Cloud Firestore | No Google Sign-In; Firestore config in `firebase-applet-config.json` |
 | Email Delivery | Resend (server-side API) | Sends RFP & contact notifications to `etc@etc-et.com` |
 | Private Storage | Local persistent volume (`/data/uploads`, `/data/logs`) | Outside static root; downloaded only via expiring HMAC links |
 
@@ -39,6 +39,8 @@ Copy `.env.example` to `.env` and configure values on your hosting provider. Nev
 | `ETC_EMAIL_REPLY_TO` | Optional reply-to override | Leave blank to reply to customer email |
 | `RESEND_WEBHOOK_SECRET` | Optional Svix signing secret for delivery webhooks | From Resend webhooks |
 | `FILE_LINK_SECRET` | 64-char random hex secret for signed download links | Generate with `openssl rand -hex 32` |
+| `ETC_OWNER_PASSWORD_HASH` | Optional `scrypt$<saltHex>$<hashHex>` override for `moezat11` | Recommended for locked-down production deploys |
+| `SESSION_SECRET` | Secret signing key for owner session bearer tokens | Generate with `openssl rand -hex 32` |
 
 ---
 
@@ -70,7 +72,7 @@ docker compose logs -f etc-web
 ```
 
 - Persistent data is stored in the named Docker volume `etc_data` mounted at `/data` (`/data/uploads` and `/data/logs`).
-- The container runs as the non-root `node` user with a built-in `HEALTHCHECK` against `/health`.
+- The container runs as the non-root `node` user with a built-in `HEALTHCHECK` against `/api/health`.
 - Put **Caddy**, **Nginx**, or **Traefik** in front of port `3000` to terminate TLS (Let's Encrypt) and pass `X-Forwarded-Proto: https` and `X-Forwarded-Host`.
 
 Example **Caddyfile** for automatic HTTPS:
@@ -116,35 +118,44 @@ Your domain `etc-et.com` is registered with **Misk.com**.
 > Before modifying DNS records in Misk.com, export or screenshot **every existing DNS record**.
 > **DO NOT delete, replace, or alter** existing **MX**, **SPF (`TXT`)**, **DKIM (`TXT`/`CNAME`)**, or **DMARC (`TXT`)** records unless specifically adding Resend's verification records alongside them.
 
-1. Log in to your **Misk.com** DNS Management panel for `etc-et.com`.
+1. Log in to your **Misk.com** DNS Management panel (or **Cloudflare** if nameservers are delegated) for `etc-et.com`.
 2. Add the **exact** web records provided by your chosen hosting provider (do not guess IP addresses):
    - **Root domain (`@` / `etc-et.com`)**: Set the exact `A` record IP (for a VPS/Droplet) or `ALIAS`/`ANAME` target (for Render/Railway/DigitalOcean) supplied by your host.
    - **`www` subdomain (`www.etc-et.com`)**: Set the exact `CNAME` target supplied by your host (or `A` record pointing to the same VPS IP).
+   - If using **Cloudflare**, set **SSL/TLS mode to Full (strict)** and leave mail/DKIM/Resend records **DNS only (grey cloud)**.
 3. Keep all existing mail records (`MX`, SPF `TXT`, DKIM, DMARC) untouched.
 4. For **Resend** email sending from `@etc-et.com`, add only the **additional** DKIM/SPF `TXT`/`CNAME` records requested in the Resend dashboard (never remove your mailbox provider's existing MX/SPF records; merge SPF values if both are on `@`).
 5. Wait for DNS propagation (usually 15 minutes to 24 hours), then confirm HTTPS certificates issue automatically on both `https://etc-et.com` and `https://www.etc-et.com`.
 
 ---
 
-## 7. Firebase Authorized Domains
+## 7. Owner Authentication & Firestore Setup
 
-After connecting `etc-et.com`, add the production domains in **Firebase Console → Authentication → Settings → Authorized domains**:
-- `etc-et.com`
-- `www.etc-et.com`
+Administration uses strict **owner-only username and password authentication** (`moezat11` / `WEBSITE_OWNER`) backed by server-side `scrypt` password hashing and optional TOTP 2FA. Google Sign-In, public registration, and secondary accounts are permanently disabled.
 
-Without this, Google Sign-In for the `/admin` dashboard will reject sign-in attempts from the custom domain.
+- On first run (when `ETC_OWNER_PASSWORD_HASH` is unset and no hash is stored yet), open the hidden login modal by clicking/tapping the ETC logo **3 consecutive times within 2 seconds** to complete the one-time owner password setup.
+- For locked-down production deployments, pre-configure `ETC_OWNER_PASSWORD_HASH` and `SESSION_SECRET` in your hosting provider's server environment.
+- Optionally add `etc-et.com` and `www.etc-et.com` in **Firebase Console → Authentication → Settings → Authorized domains** if using client-side Firebase Console sessions.
+- Keep `firestore.rules` deployed and map your owner UID in `admin_config/owner` directly in the Firebase Console if granting direct client-side Firestore admin access.
 
 ---
 
-## 8. Backups & Recovery
+## 8. Automated Encrypted Backups & Recovery
 
-1. **Firestore Database**: Enable scheduled exports in Google Cloud / Firebase Console to a private backup bucket and test restoring quarterly.
-2. **Docker Persistent Volume (`/data`)**: Back up uploaded documents and email notification logs on a daily schedule:
+Use the included `scripts/backup.sh` and `scripts/restore.sh` scripts (AES-256-CBC with PBKDF2, SHA-256 manifest verification, and retention pruning):
+
+1. **Daily Encrypted Volume + Optional Firestore Backup (cron example at 02:00 UTC)**:
    ```bash
-   docker run --rm -v etc_data:/data -v $(pwd)/backups:/backup alpine \
-     tar czf /backup/etc-data-$(date +%F).tar.gz -C /data .
+   chmod +x scripts/backup.sh scripts/restore.sh
+   0 2 * * * BACKUP_PASSPHRASE="<secret-from-env>" DATA_DIR=/data/logs UPLOAD_DIR=/data/uploads BACKUP_DIR=/backups/etc BACKUP_RETENTION_DAYS=30 /app/scripts/backup.sh >> /var/log/etc-backup.log 2>&1
    ```
-3. Store backups encrypted outside the web server and restrict read access.
+2. **Off-Host Storage**: Pass `BACKUP_OFFHOST_CMD` (e.g., an `rclone` or `aws s3 cp` wrapper) so encrypted `.enc` and `.sha256` files leave the web server immediately.
+3. **Firestore Database**: Set `FIRESTORE_PROJECT_ID` and `FIRESTORE_BACKUP_BUCKET` (a private GCS bucket) or enable scheduled exports in Google Cloud Console.
+4. **Test Restoration (quarterly)**:
+   ```bash
+   BACKUP_PASSPHRASE="<secret-from-env>" ./scripts/restore.sh /backups/etc/etc-backup-<STAMP>.tar.gz.enc /tmp/restore-test/data /tmp/restore-test/uploads
+   ```
+   Verify all JSON files (including `owner_auth.json` and `client_requests.json`) and uploaded attachments match their checksums, then remove `/tmp/restore-test`.
 
 ---
 
@@ -163,10 +174,10 @@ Without this, Google Sign-In for the `/admin` dashboard will reject sign-in atte
 
 ## 10. Production Security Checklist
 
-- [ ] Strong random `FILE_LINK_SECRET` configured (64-char hex).
+- [ ] Strong random `FILE_LINK_SECRET` and `SESSION_SECRET` configured (64-char hex).
+- [ ] `ETC_OWNER_PASSWORD_HASH` configured (or one-time setup completed and verified locked).
 - [ ] `ALLOWED_ORIGINS` restricted to `https://etc-et.com,https://www.etc-et.com`.
 - [ ] `ENABLE_CANONICAL_REDIRECT=true` and `ENABLE_FRAME_GUARD=true` set on standalone host.
 - [ ] `RESEND_API_KEY`, `ETC_EMAIL_FROM`, and `RESEND_WEBHOOK_SECRET` configured in server env only.
 - [ ] Firestore security rules verified and deployed.
-- [ ] `etc-et.com` and `www.etc-et.com` added to Firebase Authorized Domains.
-- [ ] `/health` monitored by uptime alerts.
+- [ ] `/api/health` monitored by uptime alerts.

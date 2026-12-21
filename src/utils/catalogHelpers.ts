@@ -72,15 +72,15 @@ export function mergeServiceOverrides(
 }
 
 export function canEditContent(role: StaffRole | null): boolean {
-  return role === 'owner' || role === 'administrator' || role === 'content_editor';
+  return role === 'owner';
 }
 
 export function canManageRequests(role: StaffRole | null): boolean {
-  return role === 'owner' || role === 'administrator' || role === 'request_manager';
+  return role === 'owner';
 }
 
 export function canAdministerSite(role: StaffRole | null): boolean {
-  return role === 'owner' || role === 'administrator';
+  return role === 'owner';
 }
 
 export function formatLocalizedDate(isoDate: string, locale: Locale): string {

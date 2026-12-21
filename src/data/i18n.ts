@@ -316,13 +316,13 @@ export const UI_COPY = {
     admin: {
       title: 'Administration Dashboard',
       subtitle: 'Protected workspace for managing services, publication approvals, RFPs, inquiries, articles, careers, settings, and audit logs.',
-      signInTitle: 'Administrator Sign-In',
+      signInTitle: 'Administration Sign In',
       signInBody:
-        'Access is restricted to authorized staff accounts verified via Google Sign-In. Public visitors cannot read client requests or modify content.',
-      signInButton: 'Sign In with Google',
+        'Access is restricted to the authorized website owner via username and password. Public visitors cannot read client requests or modify content.',
+      signInButton: 'Sign In',
       unauthorizedTitle: 'Access Not Authorized',
       unauthorizedBody:
-        'Your signed-in account does not hold an active staff role in ETC. Contact the system owner to request access.',
+        'Your credentials are not authorized to access the ETC administration workspace.',
       signOut: 'Sign Out',
       tabs: {
         overview: 'Overview',
@@ -653,11 +653,11 @@ export const UI_COPY = {
       subtitle: 'مساحة محمية لإدارة الخدمات واعتمادات النشر وطلبات العروض والرسائل والمقالات والوظائف والإعدادات وسجلات التدقيق.',
       signInTitle: 'تسجيل دخول الإدارة',
       signInBody:
-        'الدخول مقصور على حسابات الفريق المصرح لها عبر Google Sign-In. لا يمكن للزوار الاطلاع على طلبات العملاء أو تعديل المحتوى.',
-      signInButton: 'تسجيل الدخول عبر Google',
+        'الدخول مقصور على مالك الموقع المعتمد عبر اسم المستخدم وكلمة المرور فقط. لا يمكن للزوار الاطلاع على طلبات العملاء أو تعديل المحتوى.',
+      signInButton: 'تسجيل الدخول',
       unauthorizedTitle: 'غير مصرح بالدخول',
       unauthorizedBody:
-        'لا يملك الحساب المسجل حالياً دوراً فعالاً ضمن فريق ETC. يرجى التواصل مع مالك النظام لطلب الصلاحية.',
+        'بيانات الدخول المستخدمة غير مصرح لها بالوصول إلى لوحة إدارة ETC.',
       signOut: 'تسجيل الخروج',
       tabs: {
         overview: 'نظرة عامة',

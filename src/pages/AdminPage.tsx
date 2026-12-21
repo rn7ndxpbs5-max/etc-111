@@ -7,7 +7,8 @@ import {
   fetchRfpRequests,
   updateContactStatus,
 } from '../firebase/repository';
-import type { ContactMessageRecord, RfpRequestRecord } from '../types/domain';
+import type { ClientRequestRecord, ContactMessageRecord, RfpRequestRecord } from '../types/domain';
+import { getAdminBearerHeader } from '../utils/emailClient';
 import {
   canAdministerSite,
   canEditContent,
@@ -46,7 +47,6 @@ export function AdminPage() {
     t,
     user,
     authReady,
-    staffRole,
     ownerSession,
     isAuthenticatedAdmin,
     activeAdminRole,
@@ -63,26 +63,41 @@ export function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [rfps, setRfps] = useState<RfpRequestRecord[]>([]);
   const [messages, setMessages] = useState<ContactMessageRecord[]>([]);
+  const [serverRequests, setServerRequests] = useState<ClientRequestRecord[]>([]);
 
   useEffect(() => {
-    if (!user || !staffRole) return;
-    fetchRfpRequests().then(setRfps).catch(() => {});
-    fetchContactMessages().then(setMessages).catch(() => {});
-    fetchAllServiceOverrides()
-      .then((overrides) => overrides.forEach(applyServiceOverrideLocal))
-      .catch(() => {});
-  }, [user, staffRole, applyServiceOverrideLocal]);
+    if (!isAuthenticatedAdmin) return;
+    let active = true;
+    getAdminBearerHeader()
+      .then((headers) => fetch('/api/admin/requests', { headers, credentials: 'same-origin' }))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.requests)) {
+          setServerRequests(data.requests as ClientRequestRecord[]);
+        }
+      })
+      .catch(() => undefined);
+    if (user) {
+      fetchRfpRequests().then((rows) => { if (active) setRfps(rows); }).catch(() => {});
+      fetchContactMessages().then((rows) => { if (active) setMessages(rows); }).catch(() => {});
+      fetchAllServiceOverrides()
+        .then((overrides) => { if (active) overrides.forEach(applyServiceOverrideLocal); })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticatedAdmin, user, applyServiceOverrideLocal]);
 
   if (!authReady && !ownerSession) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center text-sm text-slate-500">
-        Verifying session…
+        {isAr ? 'جاري التحقق من الجلسة...' : 'Verifying session…'}
       </div>
     );
   }
 
-  if (!isAuthenticatedAdmin) {
-    // Do not render public admin details on /admin; prompt hidden auth modal cleanly
+  if (!isAuthenticatedAdmin || !ownerSession) {
     return (
       <div className="min-h-[70vh] bg-[#F5F7FA] flex items-center justify-center px-4 py-16">
         <SeoHead title="ETC" description="" />
@@ -93,8 +108,8 @@ export function AdminPage() {
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
             {isAr
-              ? 'هذه المنطقة مخصصة للمسؤولين المعتمدين فقط.'
-              : 'This area is restricted to authorized administrators.'}
+              ? 'هذه المنطقة مخصصة لمالك الموقع المعتمد فقط عبر اسم المستخدم وكلمة المرور.'
+              : 'This area is restricted to the authorized website owner via username and password.'}
           </p>
           <div className="flex flex-col gap-2.5">
             <button
@@ -114,7 +129,9 @@ export function AdminPage() {
           </div>
           {!firebaseConnected && (
             <p className="text-[11px] text-amber-700">
-              Note: Firebase connection currently unreachable; owner password mode persists locally to server storage.
+              {isAr
+                ? 'ملاحظة: تعذر الاتصال بـ Firebase مؤقتًا؛ تستمر جلسة المالك في العمل عبر الخادم.'
+                : 'Note: Firebase connection currently unreachable; owner session persists via server storage.'}
             </p>
           )}
         </div>
@@ -122,68 +139,15 @@ export function AdminPage() {
     );
   }
 
-  const effectiveRole = activeAdminRole || 'viewer';
-  const isManagerOnly = effectiveRole === 'request_manager';
-  const actorEmail = ownerSession ? ownerSession.username : user?.email || 'admin';
+  const effectiveRole = activeAdminRole || 'owner';
+  const actorUsername = ownerSession.username;
   const publishedServicesCount = services.filter((s) => s.status === 'published').length;
   const draftServicesCount = services.filter((s) => s.status === 'draft').length;
   const pendingReviewCount = services.filter((s) => s.status === 'pending_review').length;
-
-  // Strictly isolated workspace for etc.requests (REQUEST_MANAGER): NO CMS, Articles, Services, Settings, Accounts, or Audit logs
-  if (isManagerOnly) {
-    return (
-      <div className="bg-[#F5F7FA] min-h-[85vh] text-[#172033] pb-20">
-        <SeoHead
-          title={isAr ? 'لوحة إدارة الطلبات | ETC' : 'Client Requests Dashboard | ETC'}
-          description={
-            isAr
-              ? 'متابعة طلبات العملاء والمرفقات المصرح بها والردود الرسمية.'
-              : 'Manage client requests, authorized attachments, and official email replies.'
-          }
-        />
-
-        <div className="bg-[#0B1F3A] text-white border-b border-white/10">
-          <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-9 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <p className="text-xs text-[#D8B4FE] font-semibold mb-1">
-                {actorEmail} · {ownerSession?.displayName || 'ETC Requests Manager'} · REQUEST_MANAGER
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-semibold">
-                {isAr ? 'لوحة إدارة طلبات العملاء' : 'Client Requests Dashboard'}
-              </h1>
-              <p className="text-xs text-slate-300 mt-1">
-                {isAr
-                  ? 'عرض الطلبات والاستشارات والمرفقات المصرح بها وتحديث الحالات والرد على العملاء عبر البريد الرسمي.'
-                  : 'Review RFPs, inquiries, and authorized attachments, update statuses, and reply to clients via official email.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => navigate('/')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 border border-white/30 text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>{isAr ? 'عرض الموقع' : 'Website View'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 border border-white/30 text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>{t.admin.signOut}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-10">
-          <RequestManagerDashboard showAccountSecurity />
-        </div>
-      </div>
-    );
-  }
+  const serverRfpCount = serverRequests.filter((r) => r.requestType === 'rfp').length;
+  const serverInquiryCount = serverRequests.filter((r) => r.requestType !== 'rfp').length;
+  const displayRfpCount = user ? Math.max(rfps.length, serverRfpCount) : serverRfpCount;
+  const displayInquiryCount = user ? Math.max(messages.length, serverInquiryCount) : serverInquiryCount;
 
   const tabs: Array<{ id: AdminTab; label: string }> = [
     { id: 'overview', label: t.admin.tabs.overview },
@@ -206,8 +170,7 @@ export function AdminPage() {
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <p className="text-xs text-[#D8B4FE] font-semibold mb-1">
-              {actorEmail} · {effectiveRole}
-              {ownerSession ? ' · WEBSITE_OWNER' : ' · Google Account Mode'}
+              {actorUsername} · {ownerSession.displayName || 'Mohamed Abdel Ghany'} · WEBSITE_OWNER
             </p>
             <h1 className="text-2xl sm:text-3xl font-semibold">{t.admin.title}</h1>
           </div>
@@ -265,35 +228,51 @@ export function AdminPage() {
           <div className="space-y-8">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
               <div className="bg-white border border-slate-200 p-6">
-                <p className="text-xs text-slate-500 mb-2">Published Services</p>
+                <p className="text-xs text-slate-500 mb-2">{isAr ? 'الخدمات المنشورة' : 'Published Services'}</p>
                 <p className="text-3xl font-semibold text-[#0B1F3A] tabular-nums">{publishedServicesCount}</p>
               </div>
               <div className="bg-white border border-slate-200 p-6">
-                <p className="text-xs text-slate-500 mb-2">Draft / Pending Services</p>
+                <p className="text-xs text-slate-500 mb-2">{isAr ? 'مسودات / قيد المراجعة' : 'Draft / Pending Services'}</p>
                 <p className="text-3xl font-semibold text-[#0B1F3A] tabular-nums">
                   {draftServicesCount + pendingReviewCount}
                 </p>
               </div>
               <div className="bg-white border border-slate-200 p-6">
-                <p className="text-xs text-slate-500 mb-2">RFP Requests (Firestore)</p>
-                <p className="text-3xl font-semibold text-[#0B1F3A] tabular-nums">{rfps.length}</p>
+                <p className="text-xs text-slate-500 mb-2">{isAr ? 'طلبات العروض (RFP)' : 'RFP Requests'}</p>
+                <p className="text-3xl font-semibold text-[#0B1F3A] tabular-nums">{displayRfpCount}</p>
               </div>
               <div className="bg-white border border-slate-200 p-6">
-                <p className="text-xs text-slate-500 mb-2">Contact Messages (Firestore)</p>
-                <p className="text-3xl font-semibold text-[#0B1F3A] tabular-nums">{messages.length}</p>
+                <p className="text-xs text-slate-500 mb-2">{isAr ? 'رسائل واستفسارات العملاء' : 'Client Inquiries & Messages'}</p>
+                <p className="text-3xl font-semibold text-[#0B1F3A] tabular-nums">{displayInquiryCount}</p>
               </div>
             </div>
 
-            {ownerSession && !user && (
-              <div className="bg-blue-50 border border-blue-200 p-5 text-xs text-[#0B1F3A] leading-relaxed">
-                <strong>Unified Owner Session Active:</strong> Tax Knowledge Center articles, Website CMS sections, Contact/Settings overrides, Email notification logs, and Security settings persist durably on the server. To view/manage Firestore client RFP records and Contact messages directly from the browser, you may also sign in with your authorized Google account inside the login modal.
-              </div>
-            )}
+            <div className="bg-blue-50 border border-blue-200 p-5 text-xs text-[#0B1F3A] leading-relaxed">
+              {isAr ? (
+                <>
+                  <strong>جلسة المالك الوحيدة نشطة:</strong> يتم التحقق من الصلاحيات عبر اسم المستخدم وكلمة المرور فقط (تم إيقاف الدخول بحساب Google وتعطيل الحسابات الثانوية). تُدار طلبات العملاء والمرفقات ومركز المعرفة الضريبية ومحتوى الموقع وإعدادات الأمان مباشرة عبر الخادم.
+                </>
+              ) : (
+                <>
+                  <strong>Strict Owner-Only Session Active:</strong> Access is verified solely by your owner username and password (Google Sign-In and secondary accounts are permanently disabled). Client requests, authorized attachments, Tax Knowledge articles, Website CMS sections, email notifications, and security settings are managed directly via the protected server API.
+                </>
+              )}
+            </div>
 
             <div className="bg-white border border-slate-200 p-6 text-sm text-slate-600 leading-relaxed">
-              <p className="font-semibold text-[#0B1F3A] mb-1">Unified Administration & Publication Notice</p>
+              <p className="font-semibold text-[#0B1F3A] mb-1">
+                {isAr ? 'ملاحظة الإدارة والنشر الموحدة' : 'Unified Administration & Publication Notice'}
+              </p>
               <p>
-                Use <strong>Tax Knowledge</strong> to import, review, approve, and publish verified Egyptian and OECD tax articles. Use <strong>Website CMS</strong> or the <strong>Edit Website</strong> button to update homepage text, announcement banners, hero imagery, About Us statements, and footer details with full draft preview and version rollback.
+                {isAr ? (
+                  <>
+                    استخدم تبويب <strong>مركز المعرفة</strong> لمراجعة واعتماد ونشر مقالات الضرائب المصرية والدولية الموثقة. واستخدم تبويب <strong>محتوى الموقع</strong> أو زر <strong>تعديل الموقع</strong> لتحديث النصوص واللافتات والصور مع حفظ المسودات وسجل الإصدارات. واستخدم تبويب <strong>طلبات العملاء</strong> لمتابعة الطلبات والمرفقات والرد عبر البريد الرسمي.
+                  </>
+                ) : (
+                  <>
+                    Use <strong>Tax Knowledge</strong> to import, review, approve, and publish verified Egyptian and OECD tax articles. Use <strong>Website CMS</strong> or the <strong>Edit Website</strong> button to update homepage text, announcement banners, hero imagery, About Us statements, and footer details with full draft preview and version rollback. Use <strong>Client Requests</strong> to review inquiries, download authorized attachments, and send replies.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -334,7 +313,9 @@ export function AdminPage() {
           <div className="bg-white border border-slate-200 overflow-x-auto">
             {messages.length === 0 ? (
               <p className="p-10 text-center text-sm text-slate-500">
-                No contact inquiries loaded.
+                {isAr
+                  ? 'لا توجد رسائل تواصل محملة من Firestore. راجع تبويب "طلبات العملاء" للاطلاع على جميع الطلبات والاستفسارات المحفوظة على الخادم.'
+                  : 'No Firestore contact messages loaded. Review the "Client Requests" tab for all inquiries stored on the server.'}
               </p>
             ) : (
               <table className="w-full text-sm text-start">

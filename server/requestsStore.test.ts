@@ -101,6 +101,13 @@ test('requestsStore merges notification jobs, manages notes/statuses/replies, en
 
     // Mark completed
     assert.equal(updateClientRequestStatus('ETC-NEW-100', 'completed')?.status, 'completed');
+
+    const finalRec = getClientRequestByRef('ETC-NEW-100');
+    assert.ok(finalRec?.history && finalRec.history.length >= 4);
+    assert.equal(finalRec.history[0].event, 'status_changed');
+    assert.ok(finalRec.history.some((h) => h.event === 'submitted'));
+    assert.ok(finalRec.history.some((h) => h.event === 'note_added'));
+    assert.ok(finalRec.history.some((h) => h.event === 'reply_sent'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -25,8 +25,6 @@ import type {
 import { auth, db } from './config';
 import { handleFirestoreError, OperationType } from './errors';
 
-export const BOOTSTRAP_OWNER_EMAIL = 'ah7me3d2007@gmail.com';
-
 function cleanUndefined<T extends Record<string, unknown>>(obj: T): T {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
@@ -340,18 +338,9 @@ export async function submitJobApplication(payload: {
   }
 }
 
-export async function resolveUserRole(uid: string, email: string | null, emailVerified: boolean): Promise<StaffRole | null> {
-  if (emailVerified && email === BOOTSTRAP_OWNER_EMAIL) {
-    return 'owner';
-  }
-  try {
-    const snap = await getDoc(doc(db, 'users', uid));
-    if (!snap.exists()) return null;
-    const data = snap.data() as UserProfile;
-    return data.active ? data.role : null;
-  } catch {
-    return null;
-  }
+export async function resolveUserRole(_uid: string, _email: string | null, _emailVerified: boolean): Promise<StaffRole | null> {
+  // Strict owner-only mode: Google/Firebase client sign-in never grants admin roles.
+  return null;
 }
 
 export async function recordAuditLog(

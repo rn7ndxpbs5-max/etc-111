@@ -27,34 +27,21 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    function isBootstrapOwner() {
-      return isVerified() && request.auth.token.email == 'ah7me3d2007@gmail.com';
+    function isNonGoogleProvider() {
+      return isSignedIn()
+        && ('firebase' in request.auth.token)
+        && request.auth.token.firebase.sign_in_provider != 'google.com';
     }
 
-    function hasStaffProfile() {
+    // Strict owner-only authorization:
+    // - Requires verified email and non-Google sign-in provider.
+    // - Matches the single ownerUid stored in admin_config/owner (unreadable & unwritable by clients).
+    // - Blocks all Google Sign-In sessions, secondary accounts, and legacy roles.
+    function isOwner() {
       return isVerified()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
-    }
-
-    function staffRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
-
-    function isAdmin() {
-      return isBootstrapOwner() || (hasStaffProfile() && staffRole() in ['owner', 'administrator']);
-    }
-
-    function isContentEditor() {
-      return isAdmin() || (hasStaffProfile() && staffRole() == 'content_editor');
-    }
-
-    function isRequestManager() {
-      return isAdmin() || (hasStaffProfile() && staffRole() == 'request_manager');
-    }
-
-    function isStaffViewer() {
-      return isContentEditor() || isRequestManager() || (hasStaffProfile() && staffRole() == 'viewer');
+        && isNonGoogleProvider()
+        && exists(/databases/$(database)/documents/admin_config/owner)
+        && get(/databases/$(database)/documents/admin_config/owner).data.ownerUid == request.auth.uid;
     }
 
     function isValidString(val, minLen, maxLen) {
@@ -87,7 +74,7 @@ service cloud.firestore {
         && isValidId(data.uid)
         && isValidEmail(data.email)
         && isValidString(data.displayName, 1, 120)
-        && data.role in ['owner', 'administrator', 'content_editor', 'request_manager', 'viewer']
+        && data.role == 'owner'
         && data.active is bool
         && isValidString(data.createdAt, 10, 40)
         && isValidString(data.updatedAt, 10, 40);
@@ -380,27 +367,33 @@ service cloud.firestore {
         && isValidString(data.createdAt, 10, 40);
     }
 
-    // Users & RBAC profiles
+    // Server/console-managed owner UID configuration — never readable or writable by clients
+    match /admin_config/{docId} {
+      allow read, write: if false;
+    }
+
+    // Users & owner profile — strictly owner-only (all secondary roles revoked/blocked)
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isAdmin() || (isVerified() && request.auth.uid == userId));
-      allow list: if isAdmin();
-      allow create: if isValidId(userId) && isAdmin() && isValidUserProfile(incoming());
+      allow get: if isValidId(userId) && isOwner();
+      allow list: if isOwner();
+      allow create: if isValidId(userId) && isOwner() && userId == request.auth.uid && isValidUserProfile(incoming());
       allow update: if isValidId(userId)
-        && isAdmin()
+        && isOwner()
+        && userId == request.auth.uid
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt']);
-      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
     }
 
     // Service catalog overrides and admin-created bilingual services
     match /services/{serviceId} {
-      allow get: if isValidId(serviceId) && (existing().status == 'published' || isStaffViewer());
-      allow list: if resource.data.status == 'published' || isStaffViewer();
-      allow create: if isValidId(serviceId) && isContentEditor() && isValidServiceItem(incoming());
+      allow get: if isValidId(serviceId) && (existing().status == 'published' || isOwner());
+      allow list: if resource.data.status == 'published' || isOwner();
+      allow create: if isValidId(serviceId) && isOwner() && isValidServiceItem(incoming());
       allow update: if isValidId(serviceId)
-        && isContentEditor()
+        && isOwner()
         && isValidServiceItem(incoming())
         && incoming().id == existing().id
         && incoming().diff(existing()).affectedKeys().hasOnly([
@@ -411,49 +404,49 @@ service cloud.firestore {
           'scopeEn', 'scopeAr', 'benefitsEn', 'benefitsAr', 'relatedServiceIds',
           'updatedBy', 'updatedAt'
         ]);
-      allow delete: if isValidId(serviceId) && isAdmin();
+      allow delete: if isValidId(serviceId) && isOwner();
     }
 
-    // Client RFP submissions — strict write-only for public, read/manage for authorized staff
+    // Client RFP submissions — strict write-only for public, read/manage strictly for owner
     match /rfp_requests/{requestId} {
-      allow get: if isValidId(requestId) && (isRequestManager() || isStaffViewer());
-      allow list: if isRequestManager() || isStaffViewer();
+      allow get: if isValidId(requestId) && isOwner();
+      allow list: if isOwner();
       allow create: if isValidId(requestId)
         && isValidRfpRequest(incoming())
         && incoming().status == 'new';
       allow update: if isValidId(requestId)
-        && isRequestManager()
+        && isOwner()
         && isValidRfpRequest(incoming())
         && incoming().referenceId == existing().referenceId
         && incoming().idempotencyKey == existing().idempotencyKey
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
-      allow delete: if isValidId(requestId) && isAdmin();
+      allow delete: if isValidId(requestId) && isOwner();
     }
 
-    // General contact messages — strict write-only for public, read/manage for authorized staff
+    // General contact messages — strict write-only for public, read/manage strictly for owner
     match /contact_messages/{messageId} {
-      allow get: if isValidId(messageId) && (isRequestManager() || isStaffViewer());
-      allow list: if isRequestManager() || isStaffViewer();
+      allow get: if isValidId(messageId) && isOwner();
+      allow list: if isOwner();
       allow create: if isValidId(messageId)
         && isValidContactMessage(incoming())
         && incoming().status == 'new';
       allow update: if isValidId(messageId)
-        && isRequestManager()
+        && isOwner()
         && isValidContactMessage(incoming())
         && incoming().referenceId == existing().referenceId
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
-      allow delete: if isValidId(messageId) && isAdmin();
+      allow delete: if isValidId(messageId) && isOwner();
     }
 
     // Insights & publications — public sees only published articles
     match /articles/{articleId} {
-      allow get: if isValidId(articleId) && (existing().status == 'published' || isStaffViewer());
-      allow list: if resource.data.status == 'published' || isStaffViewer();
-      allow create: if isValidId(articleId) && isContentEditor() && isValidArticle(incoming());
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isOwner());
+      allow list: if resource.data.status == 'published' || isOwner();
+      allow create: if isValidId(articleId) && isOwner() && isValidArticle(incoming());
       allow update: if isValidId(articleId)
-        && isContentEditor()
+        && isOwner()
         && isValidArticle(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'slug', 'category', 'status', 'contentType', 'featured', 'pinnedToHome',
@@ -465,73 +458,73 @@ service cloud.firestore {
           'readingTimeMin', 'needsAmendmentReview', 'reviewFlagReason',
           'lastVerifiedAt', 'publishedAt', 'updatedAt'
         ]);
-      allow delete: if isValidId(articleId) && isAdmin();
+      allow delete: if isValidId(articleId) && isOwner();
     }
 
     // Career vacancies — public sees only published openings
     match /job_openings/{openingId} {
-      allow get: if isValidId(openingId) && (existing().status == 'published' || isStaffViewer());
-      allow list: if resource.data.status == 'published' || isStaffViewer();
-      allow create: if isValidId(openingId) && isContentEditor() && isValidJobOpening(incoming());
+      allow get: if isValidId(openingId) && (existing().status == 'published' || isOwner());
+      allow list: if resource.data.status == 'published' || isOwner();
+      allow create: if isValidId(openingId) && isOwner() && isValidJobOpening(incoming());
       allow update: if isValidId(openingId)
-        && isContentEditor()
+        && isOwner()
         && isValidJobOpening(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'status', 'titleEn', 'titleAr', 'departmentEn', 'departmentAr',
           'locationEn', 'locationAr', 'employmentType', 'descriptionEn', 'descriptionAr', 'updatedAt'
         ]);
-      allow delete: if isValidId(openingId) && isAdmin();
+      allow delete: if isValidId(openingId) && isOwner();
     }
 
     // Job applications — write-only for public, verified opening reference
     match /job_applications/{applicationId} {
-      allow get: if isValidId(applicationId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(applicationId) && isOwner();
+      allow list: if isOwner();
       allow create: if isValidId(applicationId)
         && isValidJobApplication(incoming())
         && exists(/databases/$(database)/documents/job_openings/$(incoming().openingId))
         && get(/databases/$(database)/documents/job_openings/$(incoming().openingId)).data.status == 'published';
-      allow delete: if isValidId(applicationId) && isAdmin();
+      allow delete: if isValidId(applicationId) && isOwner();
     }
 
-    // Site settings — public read, admin write
+    // Site settings — public read, owner write
     match /site_settings/{settingId} {
       allow get: if isValidId(settingId) && settingId == 'primary';
       allow list: if false;
       allow create, update: if isValidId(settingId)
         && settingId == 'primary'
-        && isAdmin()
+        && isOwner()
         && isValidSiteSettings(incoming());
       allow delete: if false;
     }
 
     // Editable bilingual website content blocks — public sees only published blocks
     match /site_content/{contentKey} {
-      allow get: if isValidId(contentKey) && (existing().status == 'published' || isStaffViewer());
-      allow list: if resource.data.status == 'published' || isStaffViewer();
-      allow create: if isValidId(contentKey) && isContentEditor() && isValidSiteContent(incoming());
+      allow get: if isValidId(contentKey) && (existing().status == 'published' || isOwner());
+      allow list: if resource.data.status == 'published' || isOwner();
+      allow create: if isValidId(contentKey) && isOwner() && isValidSiteContent(incoming());
       allow update: if isValidId(contentKey)
-        && isContentEditor()
+        && isOwner()
         && isValidSiteContent(incoming())
         && incoming().key == existing().key
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'status', 'valueEn', 'valueAr', 'draftEn', 'draftAr',
           'imageUrl', 'draftImageUrl', 'enabled', 'versions', 'updatedBy', 'updatedAt'
         ]);
-      allow delete: if isValidId(contentKey) && isAdmin();
+      allow delete: if isValidId(contentKey) && isOwner();
     }
 
-    // Durable email notification tracking records (public create-only as pending; no public read/list/update/delete)
+    // Durable email notification tracking records (public create-only as pending; owner read/update only)
     match /email_notifications/{jobId} {
-      allow get: if isValidId(jobId) && isRequestManager();
-      allow list: if isRequestManager();
+      allow get: if isValidId(jobId) && isOwner();
+      allow list: if isOwner();
       allow create: if isValidId(jobId)
         && isValidEmailNotification(incoming())
         && incoming().status == 'pending'
         && incoming().attempts == 0
         && incoming().recipient == 'etc@etc-et.com';
       allow update: if isValidId(jobId)
-        && isRequestManager()
+        && isOwner()
         && isValidEmailNotification(incoming())
         && incoming().referenceId == existing().referenceId
         && incoming().idempotencyKey == existing().idempotencyKey
@@ -541,11 +534,11 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Append-only audit logs
+    // Append-only audit logs — strictly owner-only
     match /audit_logs/{logId} {
-      allow get: if isValidId(logId) && isAdmin();
-      allow list: if isAdmin();
-      allow create: if isValidId(logId) && isStaffViewer() && isValidAuditLog(incoming());
+      allow get: if isValidId(logId) && isOwner();
+      allow list: if isOwner();
+      allow create: if isValidId(logId) && isOwner() && isValidAuditLog(incoming());
       allow update, delete: if false;
     }
   }

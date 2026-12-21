@@ -7,8 +7,8 @@ export interface LogoClickState {
 
 export type TripleClickState = LogoClickState;
 
-export const HIDDEN_LOGIN_WINDOW_MS = 3000;
-export const HIDDEN_LOGIN_CLICK_COUNT = 5;
+export const HIDDEN_LOGIN_WINDOW_MS = 2000;
+export const HIDDEN_LOGIN_CLICK_COUNT = 3;
 
 // Kept as aliases for backwards compatibility with any existing imports
 export const TRIPLE_CLICK_WINDOW_MS = HIDDEN_LOGIN_WINDOW_MS;
@@ -21,9 +21,9 @@ export function createLogoClickState(): LogoClickState {
 export const createTripleClickState = createLogoClickState;
 
 /**
- * Tracks consecutive taps/clicks within a rolling 3-second window.
- * Returns true ONLY on the 5th consecutive tap within 3000ms, then resets.
- * After 3000ms without reaching 5 taps, stale timestamps are discarded.
+ * Tracks consecutive taps/clicks within a rolling 2-second window.
+ * Returns true ONLY on the 3rd consecutive tap within 2000ms, then resets.
+ * After 2000ms without reaching 3 taps, stale timestamps are discarded.
  */
 export function registerLogoClick(
   state: LogoClickState,

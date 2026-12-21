@@ -298,12 +298,12 @@ export interface SiteContentBlock {
   versions?: SiteContentVersion[];
 }
 
-export type InternalAccountRole = 'WEBSITE_OWNER' | 'REQUEST_MANAGER';
+export type InternalAccountRole = 'WEBSITE_OWNER';
 
 export interface OwnerSession {
   username: string;
   displayName?: string;
-  role: 'owner' | 'request_manager';
+  role: 'owner';
   accountRole: InternalAccountRole;
   authProvider: 'owner_password';
   mfaEnabled: boolean;
@@ -314,12 +314,13 @@ export interface OwnerSession {
 export interface InternalAccountSummary {
   username: string;
   displayName: string;
-  role: InternalAccountRole;
+  role: InternalAccountRole | 'REVOKED_SECONDARY';
   configured: boolean;
   active: boolean;
   mfaEnabled: boolean;
-  source: 'env' | 'claimed' | 'provisioned' | 'unconfigured';
+  source: 'env' | 'claimed' | 'revoked' | 'unconfigured';
   updatedAt?: string;
+  revokedAt?: string;
 }
 
 export type UnifiedRequestStatus =
@@ -359,6 +360,14 @@ export interface ClientRequestAttachment {
   deliveryMode?: 'attached' | 'secure_link';
 }
 
+export interface ClientRequestHistoryEvent {
+  id: string;
+  event: 'submitted' | 'status_changed' | 'note_added' | 'reply_sent' | 'reply_failed';
+  actor: string;
+  summary: string;
+  createdAt: string;
+}
+
 export interface ClientRequestRecord {
   id: string;
   referenceId: string;
@@ -374,9 +383,12 @@ export interface ClientRequestRecord {
   attachments: ClientRequestAttachment[];
   notes: ClientRequestNote[];
   replies: ClientRequestReply[];
+  history?: ClientRequestHistoryEvent[];
   notificationStatus?: EmailDeliveryStatus;
   notificationMessageId?: string;
   notificationJobId?: string;
+  notificationLastError?: string;
+  notificationAdminAlert?: boolean;
   createdAt: string;
   updatedAt: string;
 }

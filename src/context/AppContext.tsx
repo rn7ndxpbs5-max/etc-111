@@ -1,16 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { DEFAULT_SITE_SETTINGS } from '../data/companyProfile';
 import { INITIAL_SERVICES } from '../data/serviceCatalog';
 import { getUiCopy } from '../data/i18n';
-import { auth, googleProvider, testFirestoreConnection } from '../firebase/config';
+import { auth, testFirestoreConnection } from '../firebase/config';
 import {
   fetchPublishedArticles,
   fetchPublishedServiceOverrides,
   fetchPublishedSiteContentBlocks,
   fetchSiteSettings,
-  resolveUserRole,
-  saveSiteContentBlockFirestore,
 } from '../firebase/repository';
 import type {
   ArticleRecord,
@@ -73,7 +71,6 @@ interface AppContextValue {
   previewDraftMode: boolean;
   setPreviewDraftMode: (enabled: boolean) => void;
   applyOwnerSession: (session: OwnerSession) => void;
-  signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   firebaseConnected: boolean;
 }
@@ -118,7 +115,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [publishedArticles, setPublishedArticles] = useState<ArticleRecord[]>([]);
   const [cmsContent, setCmsContent] = useState<Record<string, SiteContentBlock>>({});
   const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
+  const [ownerSessionChecked, setOwnerSessionChecked] = useState(false);
+  const authReady = firebaseAuthReady && ownerSessionChecked;
   const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
   // Kept strictly in React memory — never stored in localStorage/sessionStorage
   const [ownerSession, setOwnerSession] = useState<OwnerSession | null>(null);
@@ -130,8 +129,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const dir: 'ltr' | 'rtl' = locale === 'ar' ? 'rtl' : 'ltr';
   const t = useMemo(() => getUiCopy(locale), [locale]);
-  const isAuthenticatedAdmin = Boolean(ownerSession || (user && staffRole));
-  const activeAdminRole: StaffRole | null = ownerSession ? ownerSession.role : staffRole;
+  const isAuthenticatedAdmin = Boolean(ownerSession && ownerSession.accountRole === 'WEBSITE_OWNER');
+  const activeAdminRole: StaffRole | null = isAuthenticatedAdmin ? 'owner' : null;
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -233,7 +232,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshAdminCmsContent = useCallback(async () => {
     try {
       const headers = await getAdminBearerHeader();
-      const res = await fetch('/api/admin/site-content', { headers });
+      const res = await fetch('/api/admin/site-content', {
+        headers,
+        credentials: 'same-origin',
+      });
       if (!res.ok) return;
       const data = await res.json();
       if (data?.content && typeof data.content === 'object') {
@@ -256,15 +258,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refreshPublicContent]);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (nextUser) => {
+    let active = true;
+    fetch('/api/auth/session', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.authenticated || data?.accountRole !== 'WEBSITE_OWNER') return;
+        setOwnerSession((prev) =>
+          prev
+            ? prev
+            : {
+                token: '',
+                username: String(data.username || ''),
+                displayName: String(data.displayName || ''),
+                role: 'owner',
+                accountRole: 'WEBSITE_OWNER',
+                authProvider: 'owner_password',
+                mfaEnabled: Boolean(data.mfaEnabled),
+                expiresAt:
+                  typeof data.expiresAt === 'string'
+                    ? data.expiresAt
+                    : new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+              }
+        );
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setOwnerSessionChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      // Strict owner-only mode: client Firebase/Google auth never grants admin access
       setUser(nextUser);
-      if (nextUser) {
-        const role = await resolveUserRole(nextUser.uid, nextUser.email, nextUser.emailVerified);
-        setStaffRole(role);
-      } else {
-        setStaffRole(null);
-      }
-      setAuthReady(true);
+      setStaffRole(null);
+      setFirebaseAuthReady(true);
     });
     return unsub;
   }, []);
@@ -322,6 +353,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const headers = await getAdminBearerHeader();
       const res = await fetch(`/api/admin/site-content/${encodeURIComponent(key)}`, {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify(payload),
       });
@@ -335,13 +367,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         setCmsContent((prev) => ({ ...prev, [key]: savedBlock }));
       }
-      // Best-effort sync to Firestore when signed in via Firebase staff session
-      if (user && staffRole && !ownerSession) {
-        void saveSiteContentBlockFirestore(savedBlock).catch(() => undefined);
-      }
       return savedBlock;
     },
-    [user, staffRole, ownerSession]
+    []
   );
 
   const applyOwnerSession = useCallback((session: OwnerSession) => {
@@ -362,24 +390,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const searchParams = useMemo(() => new URLSearchParams(locationState.search), [locationState.search]);
 
-  const signInWithGoogle = useCallback(async () => {
-    await signInWithPopup(auth, googleProvider);
-    setAdminMode(true);
-    setLoginModalOpen(false);
-  }, []);
-
   const logout = useCallback(async () => {
+    const tokenToRevoke = ownerSession?.token || null;
     setActiveOwnerBearerToken(null);
     setOwnerSession(null);
     setAdminMode(false);
     setEditWebsiteMode(false);
     setPreviewDraftMode(false);
-    void fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    void fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'X-Requested-With': 'ETC-Admin',
+        ...(tokenToRevoke ? { Authorization: `Bearer ${tokenToRevoke}` } : {}),
+      },
+    }).catch(() => undefined);
     if (auth.currentUser) {
       await signOut(auth);
     }
     void refreshPublicContent();
-  }, [refreshPublicContent]);
+  }, [ownerSession, refreshPublicContent]);
 
   const value: AppContextValue = useMemo(
     () => ({
@@ -418,7 +448,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       previewDraftMode,
       setPreviewDraftMode,
       applyOwnerSession,
-      signInWithGoogle,
       logout,
       firebaseConnected,
     }),
@@ -452,7 +481,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       editWebsiteMode,
       previewDraftMode,
       applyOwnerSession,
-      signInWithGoogle,
       logout,
       firebaseConnected,
     ]

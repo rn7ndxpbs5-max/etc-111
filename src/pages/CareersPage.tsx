@@ -6,7 +6,12 @@ import {
   submitJobApplication,
 } from '../firebase/repository';
 import type { JobOpeningRecord } from '../types/domain';
-import { generateIdempotencyKey, generateReferenceId, validateUploadFile } from '../utils/validation';
+import {
+  generateIdempotencyKey,
+  generateReferenceId,
+  inferCanonicalMimeType,
+  validateUploadFile,
+} from '../utils/validation';
 import { triggerEmailNotification, type NotificationTriggerResult } from '../utils/emailClient';
 import { SeoHead } from '../components/SeoHead';
 
@@ -16,6 +21,7 @@ export function CareersPage() {
   const [loading, setLoading] = useState(true);
   const [activeOpening, setActiveOpening] = useState<JobOpeningRecord | null>(null);
 
+  const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey());
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -30,9 +36,28 @@ export function CareersPage() {
 
   useEffect(() => {
     let active = true;
-    fetchPublishedJobOpenings()
-      .then((rows) => {
-        if (active) setOpenings(rows);
+    Promise.allSettled([
+      fetchPublishedJobOpenings(),
+      fetch('/api/public/careers').then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([fsRes, apiRes]) => {
+        if (!active) return;
+        const fsRows = fsRes.status === 'fulfilled' ? fsRes.value : [];
+        const apiRows: JobOpeningRecord[] =
+          apiRes.status === 'fulfilled' && Array.isArray(apiRes.value?.openings)
+            ? apiRes.value.openings
+            : [];
+        const merged = new Map<string, JobOpeningRecord>();
+        for (const row of [...fsRows, ...apiRows]) {
+          if (row.status !== 'published') continue;
+          const key = row.id || row.titleEn;
+          if (!key) continue;
+          const existing = merged.get(key);
+          if (!existing || (row.updatedAt || '') >= (existing.updatedAt || '')) {
+            merged.set(key, row);
+          }
+        }
+        setOpenings(Array.from(merged.values()));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -53,25 +78,32 @@ export function CareersPage() {
     }
     try {
       const reader = new FileReader();
+      reader.onerror = () => {
+        setError(locale === 'ar' ? 'تعذر قراءة ملف السيرة الذاتية.' : 'Could not read CV file.');
+      };
       reader.onload = async () => {
-        const result = typeof reader.result === 'string' ? reader.result : '';
-        const base64 = result.includes(',') ? result.split(',')[1] : '';
-        const res = await fetch('/api/upload', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fileName: file.name,
-            mimeType: file.type,
-            size: file.size,
-            contentBase64: base64,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data?.error || 'Could not upload CV.');
-          return;
+        try {
+          const result = typeof reader.result === 'string' ? reader.result : '';
+          const base64 = result.includes(',') ? result.split(',')[1] : '';
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileName: file.name,
+              mimeType: inferCanonicalMimeType(file.name, file.type),
+              size: file.size,
+              contentBase64: base64,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            setError(data?.error || 'Could not upload CV.');
+            return;
+          }
+          setCvFileMeta(`${data.fileId}:${data.originalName}`);
+        } catch {
+          setError(locale === 'ar' ? 'تعذر رفع ملف السيرة الذاتية. يرجى المحاولة مجدداً.' : 'Could not upload CV file. Please retry.');
         }
-        setCvFileMeta(`${data.fileId}:${data.originalName}`);
       };
       reader.readAsDataURL(file);
     } catch {
@@ -81,7 +113,7 @@ export function CareersPage() {
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeOpening?.id) return;
+    if (!activeOpening?.id || submitting) return;
     setError('');
     if (!fullName.trim() || !email.trim() || !privacyAccepted) {
       setError(locale === 'ar' ? 'يرجى استيفاء الحقول المطلوبة والموافقة على الخصوصية.' : 'Please complete required fields and accept the privacy acknowledgement.');
@@ -90,7 +122,6 @@ export function CareersPage() {
     setSubmitting(true);
     try {
       const referenceId = generateReferenceId('CAR');
-      const idempotencyKey = generateIdempotencyKey();
       await submitJobApplication({
         openingId: activeOpening.id,
         openingTitle: activeOpening.titleEn,
@@ -197,6 +228,7 @@ export function CareersPage() {
                     type="button"
                     onClick={() => {
                       setActiveOpening(job);
+                      setIdempotencyKey(generateIdempotencyKey());
                       setSuccess(false);
                       setError('');
                     }}

@@ -1,15 +1,28 @@
 import { z } from 'zod';
 
-export const ALLOWED_UPLOAD_EXTENSIONS = new Set(['.pdf', '.docx', '.xlsx', '.png', '.jpg', '.jpeg']);
-export const ALLOWED_UPLOAD_MIMES = new Set([
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'image/png',
-  'image/jpeg',
-]);
+export const EXTENSION_CANONICAL_MIME: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+};
+export const ALLOWED_UPLOAD_EXTENSIONS = new Set(Object.keys(EXTENSION_CANONICAL_MIME));
+export const ALLOWED_UPLOAD_MIMES = new Set(Object.values(EXTENSION_CANONICAL_MIME));
 export const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024;
 export const MAX_RFP_ATTACHMENTS = 5;
+
+export function inferCanonicalMimeType(fileName: string, rawMime?: string): string {
+  const lowerName = fileName.toLowerCase();
+  const dotIdx = lowerName.lastIndexOf('.');
+  const ext = dotIdx >= 0 ? lowerName.slice(dotIdx) : '';
+  const cleaned = (rawMime || '').trim().toLowerCase();
+  if (!cleaned || cleaned === 'application/octet-stream') {
+    return EXTENSION_CANONICAL_MIME[ext] || cleaned;
+  }
+  return cleaned;
+}
 
 export const rfpStep1Schema = z.object({
   firstName: z.string().trim().min(1, 'First name is required').max(100),
@@ -59,10 +72,12 @@ export function validateUploadFile(file: { name: string; type: string; size: num
   const lowerName = file.name.toLowerCase();
   const dotIdx = lowerName.lastIndexOf('.');
   const ext = dotIdx >= 0 ? lowerName.slice(dotIdx) : '';
-  if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
+  const canonical = EXTENSION_CANONICAL_MIME[ext];
+  if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext) || !canonical) {
     return { valid: false, error: 'Unsupported file format. Allowed: PDF, DOCX, XLSX, PNG, JPG.' };
   }
-  if (file.type && !ALLOWED_UPLOAD_MIMES.has(file.type)) {
+  const effectiveMime = inferCanonicalMimeType(file.name, file.type);
+  if (!ALLOWED_UPLOAD_MIMES.has(effectiveMime) || effectiveMime !== canonical) {
     return { valid: false, error: 'File MIME type is not allowed.' };
   }
   if (file.size <= 0 || file.size > MAX_UPLOAD_SIZE_BYTES) {

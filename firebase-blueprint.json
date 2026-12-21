@@ -2,18 +2,27 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authorized staff profile and assigned RBAC role.",
+      "description": "Strict owner-only profile record.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "format": "email", "maxLength": 254 },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "role": { "type": "string", "enum": ["owner", "administrator", "content_editor", "request_manager", "viewer"] },
+        "role": { "type": "string", "enum": ["owner"] },
         "active": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Server/console-managed single owner UID reference. Clients cannot read or write.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["ownerUid"]
     },
     "ServiceItem": {
       "title": "ServiceItem",
@@ -289,9 +298,13 @@
     }
   },
   "firestore": {
+    "/admin_config/{docId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Server/console-managed owner UID mapping (deny all client reads and writes)."
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Authorized staff user profiles and roles."
+      "description": "Strict owner-only profile (all secondary roles revoked)."
     },
     "/services/{serviceId}": {
       "schema": { "$ref": "#/entities/ServiceItem" },
@@ -327,11 +340,11 @@
     },
     "/email_notifications/{jobId}": {
       "schema": { "$ref": "#/entities/EmailNotification" },
-      "description": "Durable email notification tracking records (public create-only as pending; manager/owner read/update)."
+      "description": "Durable email notification tracking records (public create-only as pending; owner read/update only)."
     },
     "/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
-      "description": "Append-only administrative audit logs."
+      "description": "Append-only owner audit logs."
     }
   }
 }

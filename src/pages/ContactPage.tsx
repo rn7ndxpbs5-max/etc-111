@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ExternalLink, MapPin, MessageCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { createFirestoreNotificationJob, submitContactMessage } from '../firebase/repository';
@@ -13,6 +13,7 @@ export function ContactPage() {
   const { locale, t, siteSettings, searchParams } = useApp();
   const initialTopic = searchParams.get('topic') || '';
 
+  const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey());
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
@@ -26,6 +27,13 @@ export function ContactPage() {
   const [refId, setRefId] = useState('');
   const [emailResult, setEmailResult] = useState<NotificationTriggerResult | null>(null);
 
+  useEffect(() => {
+    const paramTopic = searchParams.get('topic');
+    if (paramTopic) {
+      setServiceTopic(paramTopic);
+    }
+  }, [searchParams]);
+
   const primaryPhone = siteSettings.primaryPhone || siteSettings.phone || '01004549800';
   const secondaryPhone = siteSettings.secondaryPhone || '01027766844';
   const officialEmail = siteSettings.officialEmail || 'etc@etc-et.com';
@@ -35,6 +43,7 @@ export function ContactPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
     const parsed = contactSchema.safeParse({
       fullName,
@@ -52,7 +61,6 @@ export function ContactPage() {
 
     setSubmitting(true);
     const referenceId = generateReferenceId('INQ');
-    const idempotencyKey = generateIdempotencyKey();
     try {
       await submitContactMessage({
         referenceId,
@@ -216,6 +224,7 @@ export function ContactPage() {
               <button
                 type="button"
                 onClick={() => {
+                  setIdempotencyKey(generateIdempotencyKey());
                   setRefId('');
                   setEmailResult(null);
                 }}

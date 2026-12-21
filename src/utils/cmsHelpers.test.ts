@@ -12,30 +12,32 @@ import {
 } from './cmsHelpers.ts';
 import type { SiteContentBlock } from '../types/domain.ts';
 
-test('hidden login detector ignores 1-4 clicks and triggers on 5th within 3000ms', () => {
-  assert.equal(HIDDEN_LOGIN_CLICK_COUNT, 5);
-  assert.equal(HIDDEN_LOGIN_WINDOW_MS, 3000);
+test('hidden login detector ignores 1-2 clicks and triggers on 3rd within 2000ms', () => {
+  assert.equal(HIDDEN_LOGIN_CLICK_COUNT, 3);
+  assert.equal(HIDDEN_LOGIN_WINDOW_MS, 2000);
 
   let state = createLogoClickState();
-  for (let i = 1; i <= 4; i++) {
-    const res = registerLogoClick(state, 1000 + i * 400);
-    assert.equal(res.triggered, false);
-    assert.equal(res.count, i);
-    state = res.nextState;
-  }
+  const r1 = registerLogoClick(state, 1000);
+  assert.equal(r1.triggered, false);
+  assert.equal(r1.count, 1);
+  state = r1.nextState;
 
-  const r5 = registerLogoClick(state, 3500);
-  assert.equal(r5.triggered, true);
-  assert.equal(r5.nextState.timestamps.length, 0);
+  const r2 = registerLogoClick(state, 1600);
+  assert.equal(r2.triggered, false);
+  assert.equal(r2.count, 2);
+  state = r2.nextState;
+
+  const r3 = registerLogoClick(state, 2800);
+  assert.equal(r3.triggered, true);
+  assert.equal(r3.nextState.timestamps.length, 0);
 });
 
-test('hidden login detector resets counter after 3000ms pause', () => {
+test('hidden login detector resets counter after 2000ms pause', () => {
   let state = createLogoClickState();
-  for (let i = 0; i < 4; i++) {
-    state = registerLogoClick(state, 1000 + i * 200).nextState;
-  }
-  // Wait > 3000ms after first click
-  const rAfter = registerLogoClick(state, 4601);
+  state = registerLogoClick(state, 1000).nextState;
+  state = registerLogoClick(state, 1400).nextState;
+  // Wait > 2000ms after first clicks
+  const rAfter = registerLogoClick(state, 3501);
   assert.equal(rAfter.triggered, false);
   assert.equal(rAfter.count, 1);
 });

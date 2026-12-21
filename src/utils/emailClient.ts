@@ -1,4 +1,3 @@
-import { auth } from '../firebase/config';
 import type { EmailConfigStatus, EmailNotificationJob, Locale } from '../types/domain';
 
 export interface NotificationTriggerPayload {
@@ -69,13 +68,13 @@ export function setActiveOwnerBearerToken(token: string | null) {
 }
 
 export async function getAdminBearerHeader(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
+    'X-Requested-With': 'ETC-Admin',
+  };
   if (activeOwnerToken) {
-    return { Authorization: `Bearer ${activeOwnerToken}` };
+    headers.Authorization = `Bearer ${activeOwnerToken}`;
   }
-  const user = auth.currentUser;
-  if (!user) throw new Error('Not signed in');
-  const token = await user.getIdToken();
-  return { Authorization: `Bearer ${token}` };
+  return headers;
 }
 
 async function getBearerHeader(): Promise<Record<string, string>> {
@@ -84,14 +83,14 @@ async function getBearerHeader(): Promise<Record<string, string>> {
 
 export async function fetchAdminEmailStatus(): Promise<EmailConfigStatus> {
   const headers = await getBearerHeader();
-  const res = await fetch('/api/admin/email-status', { headers });
+  const res = await fetch('/api/admin/email-status', { headers, credentials: 'same-origin' });
   if (!res.ok) throw new Error(`Status check failed (${res.status})`);
   return res.json();
 }
 
 export async function fetchAdminEmailNotifications(): Promise<EmailNotificationJob[]> {
   const headers = await getBearerHeader();
-  const res = await fetch('/api/admin/email-notifications', { headers });
+  const res = await fetch('/api/admin/email-notifications', { headers, credentials: 'same-origin' });
   if (!res.ok) throw new Error(`Could not load notification logs (${res.status})`);
   const data = await res.json();
   return Array.isArray(data?.jobs) ? data.jobs : [];
@@ -102,6 +101,7 @@ export async function retryAdminEmailNotification(jobId: string): Promise<EmailN
   const res = await fetch(`/api/admin/email-notifications/${encodeURIComponent(jobId)}/retry`, {
     method: 'POST',
     headers,
+    credentials: 'same-origin',
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -112,7 +112,10 @@ export async function retryAdminEmailNotification(jobId: string): Promise<EmailN
 
 export async function downloadAdminAttachment(fileId: string, originalName: string): Promise<void> {
   const headers = await getBearerHeader();
-  const res = await fetch(`/api/admin/files/${encodeURIComponent(fileId)}`, { headers });
+  const res = await fetch(`/api/admin/files/${encodeURIComponent(fileId)}`, {
+    headers,
+    credentials: 'same-origin',
+  });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data?.error || `Unable to download file (${res.status})`);

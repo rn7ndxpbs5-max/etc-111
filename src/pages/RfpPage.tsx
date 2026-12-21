@@ -9,6 +9,7 @@ import type { AttachmentMeta } from '../types/domain';
 import {
   generateIdempotencyKey,
   generateReferenceId,
+  inferCanonicalMimeType,
   MAX_RFP_ATTACHMENTS,
   rfpStep1Schema,
   rfpStep2Schema,
@@ -52,8 +53,16 @@ export function RfpPage() {
     const paramService = searchParams.get('service');
     if (paramService) {
       setServiceId(paramService);
+      return;
     }
-  }, [searchParams]);
+    const paramDivision = searchParams.get('division');
+    if (paramDivision) {
+      const match =
+        services.find((s) => s.divisionId === paramDivision && s.status === 'published') ||
+        services.find((s) => s.divisionId === paramDivision);
+      if (match) setServiceId(match.id);
+    }
+  }, [searchParams, services]);
 
   const selectedService = useMemo(
     () => services.find((s) => s.id === serviceId || s.slug === serviceId),
@@ -136,7 +145,7 @@ export function RfpPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             fileName: file.name,
-            mimeType: file.type || 'application/octet-stream',
+            mimeType: inferCanonicalMimeType(file.name, file.type),
             size: file.size,
             contentBase64: base64,
           }),

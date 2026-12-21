@@ -2,9 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { ExternalLink, Plus, Save, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SERVICE_DIVISIONS } from '../../data/serviceCatalog';
+import { auth } from '../../firebase/config';
 import { recordAuditLog, saveServiceOverride } from '../../firebase/repository';
 import type { DivisionId, ServiceItem, ServiceSourceType, ServiceStatus } from '../../types/domain';
 import { filterServices } from '../../utils/catalogHelpers';
+import { getAdminBearerHeader } from '../../utils/emailClient';
 import { sanitizeSlug } from '../../utils/validation';
 
 interface ServicesManagerProps {
@@ -77,18 +79,33 @@ export function ServicesManager({ canEdit }: ServicesManagerProps) {
 
     setSaving(true);
     try {
-      await saveServiceOverride(toSave);
-      applyServiceOverrideLocal(toSave);
-      await recordAuditLog(
-        'service_saved',
-        'service',
-        toSave.id,
-        `Saved ${toSave.titleEn} (status: ${toSave.status})`
-      );
-      setFeedback(locale === 'ar' ? 'تم حفظ الخدمة بنجاح.' : 'Service saved and audit logged.');
+      const headers = await getAdminBearerHeader();
+      const res = await fetch('/api/admin/services', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(toSave),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback(data?.error || (locale === 'ar' ? 'تعذر حفظ الخدمة.' : 'Could not save service.'));
+        return;
+      }
+      const saved = (data.service as ServiceItem) || toSave;
+      applyServiceOverrideLocal(saved);
+      if (auth.currentUser) {
+        await saveServiceOverride(saved).catch(() => undefined);
+        await recordAuditLog(
+          'service_saved',
+          'service',
+          saved.id,
+          `Saved ${saved.titleEn} (status: ${saved.status})`
+        ).catch(() => undefined);
+      }
+      setFeedback(locale === 'ar' ? 'تم حفظ الخدمة بنجاح وتسجيل العملية.' : 'Service saved persistently and audit logged.');
       setEditing(null);
     } catch {
-      setFeedback(locale === 'ar' ? 'تعذر حفظ الخدمة في قاعدة البيانات.' : 'Could not save service to Firestore. Check permissions.');
+      setFeedback(locale === 'ar' ? 'تعذر حفظ الخدمة. يرجى المحاولة مرة أخرى.' : 'Could not save service right now. Please retry.');
     } finally {
       setSaving(false);
     }
@@ -102,14 +119,29 @@ export function ServicesManager({ canEdit }: ServicesManagerProps) {
       updatedAt: new Date().toISOString(),
     };
     try {
-      await saveServiceOverride(updated);
-      applyServiceOverrideLocal(updated);
-      await recordAuditLog(
-        'service_status_changed',
-        'service',
-        srv.id,
-        `Status changed from ${srv.status} to ${nextStatus}`
-      );
+      const headers = await getAdminBearerHeader();
+      const res = await fetch('/api/admin/services', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(updated),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback(data?.error || 'Failed to update service status.');
+        return;
+      }
+      const saved = (data.service as ServiceItem) || updated;
+      applyServiceOverrideLocal(saved);
+      if (auth.currentUser) {
+        await saveServiceOverride(saved).catch(() => undefined);
+        await recordAuditLog(
+          'service_status_changed',
+          'service',
+          srv.id,
+          `Status changed from ${srv.status} to ${nextStatus}`
+        ).catch(() => undefined);
+      }
       setFeedback(`Updated "${srv.titleEn}" → ${nextStatus}.`);
     } catch {
       setFeedback('Failed to update service status.');
