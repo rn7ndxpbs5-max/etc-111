@@ -1,9 +1,11 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getDivisionById } from '../data/serviceCatalog';
 import { getRelatedServices } from '../utils/catalogHelpers';
+import { getDivisionIcon } from '../utils/divisionIcons';
 import { SafeImage } from '../components/SafeImage';
 import { ServiceCard } from '../components/ServiceCard';
+import { DirectContactButtons } from '../components/DirectContactButtons';
 import { SeoHead } from '../components/SeoHead';
 
 interface ServiceDetailPageProps {
@@ -20,11 +22,13 @@ export function ServiceDetailPage({ divisionSlug, serviceSlug }: ServiceDetailPa
   if (!service || !division) {
     return (
       <div className="max-w-3xl mx-auto px-6 py-24 text-center">
-        <h1 className="text-2xl font-semibold text-[#0B1F3A] mb-4">Service Not Found</h1>
+        <h1 className="text-2xl font-semibold text-[#071B34] mb-4">
+          {locale === 'ar' ? 'الخدمة غير موجودة' : 'Service Not Found'}
+        </h1>
         <button
           type="button"
           onClick={() => navigate('/services')}
-          className="px-6 py-2.5 bg-[#0B1F3A] text-white text-sm font-medium cursor-pointer"
+          className="px-6 py-2.5 bg-[#071B34] text-white text-sm font-medium cursor-pointer"
         >
           {t.megaMenu.viewAll}
         </button>
@@ -32,6 +36,7 @@ export function ServiceDetailPage({ divisionSlug, serviceSlug }: ServiceDetailPa
     );
   }
 
+  const DivIcon = getDivisionIcon(division.id);
   const title = locale === 'ar' ? service.titleAr : service.titleEn;
   const intro = locale === 'ar' ? service.introAr : service.introEn;
   const summary = locale === 'ar' ? service.summaryAr : service.summaryEn;
@@ -40,25 +45,29 @@ export function ServiceDetailPage({ divisionSlug, serviceSlug }: ServiceDetailPa
   const scope = locale === 'ar' ? service.scopeAr : service.scopeEn;
   const benefits = locale === 'ar' ? service.benefitsAr : service.benefitsEn;
   const related = getRelatedServices(services, service, 3);
+  const contactUrl = `/contact?service=${encodeURIComponent(service.id)}&division=${encodeURIComponent(division.id)}`;
 
   const seoTitle = (locale === 'ar' ? service.seoTitleAr : service.seoTitleEn) || title;
   const seoDesc = (locale === 'ar' ? service.seoDescriptionAr : service.seoDescriptionEn) || summary;
+  const showDivisionLicensingNote =
+    division.disclaimer &&
+    (division.id === 'audit-assurance' || division.id === 'corporate-legal');
 
   return (
     <div className="bg-white text-[#172033]">
       <SeoHead title={seoTitle} description={seoDesc} />
 
-      <section className="relative bg-[#0B1F3A] text-white overflow-hidden">
+      <section className="relative bg-[#071B34] text-white overflow-hidden">
         {(service.imageUrl || division.imageUrl) && (
           <div className="absolute inset-0">
             <SafeImage
               src={service.imageUrl || division.imageUrl}
               alt={title}
               priority
-              className="w-full h-full object-cover opacity-28"
+              className="w-full h-full object-cover opacity-22"
             />
             <div
-              className="absolute inset-0 bg-gradient-to-r from-[#0B1F3A] via-[#0B1F3A]/92 to-[#0B1F3A]/65 rtl:bg-gradient-to-l"
+              className="absolute inset-0 bg-gradient-to-r from-[#071B34] via-[#071B34]/94 to-[#071B34]/70 rtl:bg-gradient-to-l"
               aria-hidden="true"
             />
           </div>
@@ -67,23 +76,15 @@ export function ServiceDetailPage({ divisionSlug, serviceSlug }: ServiceDetailPa
           <button
             type="button"
             onClick={() => navigate(`/services/${division.slug}`)}
-            className="inline-flex items-center gap-1.5 text-sm text-[#BFDBFE] hover:text-white mb-6 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-sm text-[#C9A34E] hover:text-white mb-6 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             <span>{division.name[locale]}</span>
           </button>
 
-          <p className="text-xs text-[#93C5FD] mb-3">
-            {service.sourceType === 'documented'
-              ? t.servicesPage.sourceDocumented
-              : t.servicesPage.sourceProposed}{' '}
-            ·{' '}
-            {service.status === 'published'
-              ? service.sourceType === 'documented'
-                ? t.servicesPage.documentedLabel
-                : t.servicesPage.approvedLabel
-              : t.servicesPage.draftLabel}
-          </p>
+          <div className="w-11 h-11 bg-[#102B50] border border-[#C9A34E]/60 text-[#C9A34E] flex items-center justify-center mb-5">
+            <DivIcon className="w-5 h-5" strokeWidth={1.7} aria-hidden="true" />
+          </div>
 
           <h1 className="heading-balance text-[clamp(2rem,3.6vw,3.1rem)] font-semibold leading-tight max-w-3xl mb-5">
             {title}
@@ -92,127 +93,129 @@ export function ServiceDetailPage({ divisionSlug, serviceSlug }: ServiceDetailPa
             {summary}
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-3">
-            <button
-              type="button"
-              onClick={() => navigate(`/rfp?service=${encodeURIComponent(service.id)}`)}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-[#2563EB] text-white text-sm font-semibold hover:bg-[#1D4ED8] transition-colors cursor-pointer"
-            >
-              <span>{t.servicesPage.requestProposal}</span>
-              <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/contact?topic=${encodeURIComponent(title)}`)}
-              className="inline-flex items-center justify-center px-6 py-3.5 border border-white/40 text-white text-sm font-medium hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              {t.servicesPage.contactAdvisor}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate(contactUrl)}
+            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-sm font-semibold transition-colors cursor-pointer"
+          >
+            <span>{t.nav.contact}</span>
+            <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+          </button>
         </div>
+        <div className="h-[2px] bg-gradient-to-r from-[#071B34] via-[#C9A34E] to-[#071B34]" />
       </section>
 
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-16 space-y-16">
-        {(service.status !== 'published' || service.regulated) && (
-          <div className="bg-[#F5F7FA] border border-slate-200 p-5 text-sm text-slate-700 leading-relaxed space-y-1">
-            {service.status !== 'published' && <p>{t.servicesPage.draftNoticeOnDetail}</p>}
-            {service.regulated && (
-              <p className="font-medium text-[#673AB7]">{t.servicesPage.regulatedNote}</p>
-            )}
+        {showDivisionLicensingNote && division.disclaimer && (
+          <div className="bg-[#F8FAFC] border border-slate-200 p-5 text-sm text-slate-700 leading-relaxed">
+            {division.disclaimer[locale]}
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
           <div className="lg:col-span-8 space-y-12">
             <div>
-              <p className="text-[16px] text-slate-700 leading-[1.8]">{intro}</p>
+              <p className="text-[16px] text-slate-700 leading-[1.82]">{intro}</p>
             </div>
 
-            <div className="border-t border-slate-200 pt-10">
-              <h2 className="text-2xl font-semibold text-[#0B1F3A] mb-5">
-                {t.servicesPage.challengesTitle}
-              </h2>
-              <ul className="space-y-3.5">
-                {challenges.map((c, i) => (
-                  <li key={i} className="flex items-baseline gap-4 text-[15px] text-slate-700 leading-relaxed">
-                    <span className="text-xs font-mono text-[#174A8B] tabular-nums shrink-0">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <span>{c}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {challenges.length > 0 && (
+              <div className="border-t border-slate-200 pt-10">
+                <h2 className="text-2xl font-semibold text-[#071B34] mb-5">
+                  {t.servicesPage.challengesTitle}
+                </h2>
+                <ul className="space-y-3.5">
+                  {challenges.map((c, i) => (
+                    <li
+                      key={i}
+                      className="flex items-baseline gap-4 text-[15px] text-slate-700 leading-relaxed"
+                    >
+                      <span className="text-xs font-mono font-semibold text-[#C9A34E] tabular-nums shrink-0">
+                        <bdi dir="ltr">{String(i + 1).padStart(2, '0')}</bdi>
+                      </span>
+                      <span>{c}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="border-t border-slate-200 pt-10">
-              <h2 className="text-2xl font-semibold text-[#0B1F3A] mb-4">
+              <h2 className="text-2xl font-semibold text-[#071B34] mb-4">
                 {t.servicesPage.approachTitle}
               </h2>
-              <p className="text-[15.5px] text-slate-700 leading-[1.8]">{approach}</p>
+              <p className="text-[15.5px] text-slate-700 leading-[1.82]">{approach}</p>
             </div>
 
-            <div className="border-t border-slate-200 pt-10">
-              <h2 className="text-2xl font-semibold text-[#0B1F3A] mb-5">
-                {t.servicesPage.scopeTitle}
-              </h2>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {scope.map((item, i) => (
-                  <li
-                    key={i}
-                    className="border border-slate-200 bg-[#F5F7FA] p-4 text-sm text-[#172033] leading-relaxed"
-                  >
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {scope.length > 0 && (
+              <div className="border-t border-slate-200 pt-10">
+                <h2 className="text-2xl font-semibold text-[#071B34] mb-5">
+                  {t.servicesPage.scopeTitle}
+                </h2>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {scope.map((item, i) => (
+                    <li
+                      key={i}
+                      className="border border-slate-200 bg-[#F8FAFC] p-4 text-sm text-[#172033] leading-relaxed"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-            <div className="border-t border-slate-200 pt-10">
-              <h2 className="text-2xl font-semibold text-[#0B1F3A] mb-5">
-                {t.servicesPage.benefitsTitle}
-              </h2>
-              <ul className="space-y-3">
-                {benefits.map((b, i) => (
-                  <li key={i} className="flex items-baseline gap-3 text-[15px] text-slate-700 leading-relaxed">
-                    <span className="text-[#174A8B] font-semibold">—</span>
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {benefits.length > 0 && (
+              <div className="border-t border-slate-200 pt-10">
+                <h2 className="text-2xl font-semibold text-[#071B34] mb-5">
+                  {t.servicesPage.benefitsTitle}
+                </h2>
+                <ul className="space-y-3">
+                  {benefits.map((b, i) => (
+                    <li
+                      key={i}
+                      className="flex items-start gap-3 text-[15px] text-slate-700 leading-relaxed"
+                    >
+                      <CheckCircle2
+                        className="w-4 h-4 text-[#C9A34E] shrink-0 mt-1"
+                        aria-hidden="true"
+                      />
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
-          <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
-            <div className="border border-slate-200 bg-[#F5F7FA] p-7">
-              <h3 className="text-lg font-semibold text-[#0B1F3A] mb-3">
-                {t.servicesPage.requestProposal}
-              </h3>
-              <p className="text-sm text-slate-600 leading-relaxed mb-6">
+          <aside className="lg:col-span-4 lg:sticky lg:top-24">
+            <div className="bg-[#071B34] text-white border border-[#C9A34E]/40 p-7 space-y-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#C9A34E]">
+                {division.name[locale]}
+              </p>
+              <h3 className="text-xl font-semibold leading-snug">{t.nav.contact}</h3>
+              <p className="text-sm text-slate-300 leading-relaxed">
                 {locale === 'ar'
-                  ? 'سيتم تحديد هذه الخدمة تلقائياً في نموذج طلب العرض الفني والمالي مع إمكانية تعديلها.'
-                  : 'This service will be pre-selected automatically in our Request for Proposal wizard, where you can review or change it.'}
+                  ? 'ستُحدد هذه الخدمة تلقائيًا في نموذج التواصل مع إمكانية إرفاق مستنداتك بسرية تامة. نرد خلال يوم عمل واحد.'
+                  : 'This service will be pre-selected in our contact form with optional confidential file uploads. We respond within one business day.'}
               </p>
               <button
                 type="button"
-                onClick={() => navigate(`/rfp?service=${encodeURIComponent(service.id)}`)}
-                className="w-full py-3 bg-[#0B1F3A] text-white text-sm font-semibold hover:bg-[#174A8B] transition-colors mb-3 cursor-pointer"
+                onClick={() => navigate(contactUrl)}
+                className="w-full py-3.5 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                {t.servicesPage.requestProposal}
+                <span>{t.nav.contact}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </button>
-              <button
-                type="button"
-                onClick={() => navigate(`/contact?topic=${encodeURIComponent(title)}`)}
-                className="w-full py-3 border border-slate-300 bg-white text-[#0B1F3A] text-sm font-medium hover:border-[#0B1F3A] transition-colors cursor-pointer"
-              >
-                {t.servicesPage.contactAdvisor}
-              </button>
+              <div className="pt-3 border-t border-white/15">
+                <DirectContactButtons compact dark />
+              </div>
             </div>
           </aside>
         </div>
 
         {related.length > 0 && (
           <section className="border-t border-slate-200 pt-14">
-            <h2 className="text-2xl font-semibold text-[#0B1F3A] mb-8">
+            <h2 className="text-2xl font-semibold text-[#071B34] mb-8">
               {t.servicesPage.relatedTitle}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

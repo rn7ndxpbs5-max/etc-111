@@ -77,6 +77,8 @@ import {
   upsertStoredServiceOverride,
 } from './server/cmsStore.ts';
 import { isPreviewHost, validateServerEnv } from './server/envConfig.ts';
+import { checkPostgresHealth } from './server/pgAdapter.ts';
+import { getStorageHealthSummary, resolveStorageConfig } from './server/storageAdapter.ts';
 import { buildSitemapXml } from './src/utils/articleHelpers.ts';
 import { pushContentVersion } from './src/utils/cmsHelpers.ts';
 import { buildClientRequestsCsv } from './src/utils/requestHelpers.ts';
@@ -119,16 +121,19 @@ function resolveServerPort(): number {
 
 const PORT = resolveServerPort();
 
-// Read public Firebase web config strictly to identify and return 403 to non-owner Firebase tokens
+// Optional Firebase web config lookup — completely disabled when DISABLE_GOOGLE_AUTH_CHECK=true
+const disableGoogleAuthCheck = process.env.DISABLE_GOOGLE_AUTH_CHECK === 'true';
 let firebaseWebApiKey = '';
-try {
-  const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
-  if (fs.existsSync(cfgPath)) {
-    const rawCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-    firebaseWebApiKey = String(rawCfg.apiKey || '');
+if (!disableGoogleAuthCheck) {
+  try {
+    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const rawCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+      firebaseWebApiKey = String(rawCfg.apiKey || '');
+    }
+  } catch {
+    // Handled cleanly when running Google-independent standalone deployments
   }
-} catch {
-  // Handled cleanly if absent in custom environments
 }
 
 // Private upload directory outside public/ and dist/ (mount persistent volume in Docker)
@@ -494,7 +499,7 @@ async function detectUnauthorizedIdentity(idToken: string): Promise<{ kind: 'rev
   if (revoked) {
     return { kind: 'revoked', actor: revoked.username };
   }
-  if (!firebaseWebApiKey || idToken.split('.').length !== 3) {
+  if (disableGoogleAuthCheck || !firebaseWebApiKey || idToken.split('.').length !== 3) {
     return null;
   }
   try {
@@ -644,16 +649,21 @@ async function startServer() {
   );
 
   // Health endpoints for Docker, Render, Railway, DigitalOcean, and reverse proxy probes
-  const healthHandler = (_req: Request, res: Response) => {
+  const storageConfig = resolveStorageConfig(process.env, PRIVATE_UPLOAD_DIR);
+  const healthHandler = async (_req: Request, res: Response) => {
     const emailCfg = getEmailConfigStatus();
     const uploadsWritable = isUploadDirWritable();
     const dataWritable = isDataDirWritable();
-    const healthy = uploadsWritable && dataWritable;
+    const pgHealth = await checkPostgresHealth(process.env);
+    const healthy = uploadsWritable && dataWritable && (!pgHealth.configured || pgHealth.connected);
     res.status(healthy ? 200 : 503).json({
       status: healthy ? 'ok' : 'degraded',
       service: 'etc',
+      standaloneMode: disableGoogleAuthCheck || !firebaseWebApiKey,
       emailConfigured: emailCfg.resendConfigured && emailCfg.senderConfigured,
+      database: pgHealth,
       storage: {
+        ...getStorageHealthSummary(storageConfig),
         uploadsWritable,
         dataWritable,
       },
@@ -2345,10 +2355,52 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    const cachedIndexHtml = fs.existsSync(indexHtmlPath)
+      ? fs.readFileSync(indexHtmlPath, 'utf8')
+      : '';
     if (fs.existsSync(distDir)) {
       app.use(express.static(distDir, { index: false }));
-      app.get('*', (_req: Request, res: Response) => {
-        res.sendFile(path.join(distDir, 'index.html'));
+      app.get('*', (req: Request, res: Response) => {
+        if (!cachedIndexHtml) {
+          res.sendFile(indexHtmlPath);
+          return;
+        }
+        const reqPath = req.path || '/';
+        const isAr = reqPath === '/ar' || reqPath.startsWith('/ar/');
+        const cleanSuffix = reqPath.replace(/^\/(ar|en)(?=\/|$)/, '').replace(/\/+$/, '');
+        const origin = (process.env.PUBLIC_SITE_URL?.trim() || 'https://etc-et.com').replace(/\/+$/, '');
+        const enUrl = `${origin}/en${cleanSuffix}`;
+        const arUrl = `${origin}/ar${cleanSuffix}`;
+        const canonicalUrl = isAr ? arUrl : enUrl;
+        let html = cachedIndexHtml
+          .replace(/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${canonicalUrl}" />`)
+          .replace(/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${canonicalUrl}" />`)
+          .replace(/<link rel="alternate" hreflang="en" href="[^"]*" \/>/, `<link rel="alternate" hreflang="en" href="${enUrl}" />`)
+          .replace(/<link rel="alternate" hreflang="ar" href="[^"]*" \/>/, `<link rel="alternate" hreflang="ar" href="${arUrl}" />`)
+          .replace(/<link rel="alternate" hreflang="x-default" href="[^"]*" \/>/, `<link rel="alternate" hreflang="x-default" href="${enUrl}" />`);
+        if (isAr) {
+          html = html
+            .replace('<html lang="en" dir="ltr">', '<html lang="ar" dir="rtl">')
+            .replace(
+              '<title>Egyptian Tax for Consultation (ETC) — Tax, Accounting &amp; Advisory</title>',
+              '<title>المصرية للاستشارات الضريبية (ETC) — ضرائب ومحاسبة واستشارات</title>'
+            )
+            .replace(
+              'content="Egyptian Tax for Consultation (ETC) provides integrated tax advisory, international taxation, transfer pricing, accounting, internal audit, financial advisory, corporate services, and social insurance solutions in Egypt."',
+              'content="تقدم المصرية للاستشارات الضريبية (ETC) خدمات متكاملة في الضرائب والضرائب الدولية وتسعير المعاملات والمحاسبة والمراجعة الداخلية والاستشارات المالية والشركات والتأمينات الاجتماعية في مصر."'
+            )
+            .replace(
+              'property="og:locale" content="en_US"',
+              'property="og:locale" content="ar_EG"'
+            )
+            .replace(
+              'property="og:locale:alternate" content="ar_EG"',
+              'property="og:locale:alternate" content="en_US"'
+            );
+        }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.status(200).send(html);
       });
     }
   }

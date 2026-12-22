@@ -14,8 +14,13 @@ export const FIREBASE_META = {
   databaseId: firebaseConfig.firestoreDatabaseId,
 };
 
+export const STANDALONE_MODE =
+  typeof import.meta !== 'undefined' &&
+  import.meta.env?.VITE_STANDALONE_MODE === 'true';
+
 let connectionTested = false;
 export async function testFirestoreConnection(): Promise<boolean> {
+  if (STANDALONE_MODE) return false;
   if (connectionTested) return true;
   connectionTested = true;
   try {

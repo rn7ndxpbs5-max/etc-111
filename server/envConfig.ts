@@ -15,6 +15,10 @@ export interface EnvValidationReport {
     hasAllowedOrigins: boolean;
     canonicalRedirectEnabled: boolean;
     frameGuardEnabled: boolean;
+    databaseConfigured: boolean;
+    storageBackend: 'local' | 's3';
+    s3Configured: boolean;
+    googleAuthCheckDisabled: boolean;
     notificationRecipient: string;
   };
 }
@@ -52,9 +56,21 @@ export function validateServerEnv(
   const uploadDir = (env.UPLOAD_DIR || env.STORAGE_DIR || '').trim();
   const publicSiteUrl = (env.PUBLIC_SITE_URL || env.APP_URL || '').trim();
   const allowedOrigins = env.ALLOWED_ORIGINS?.trim() || '';
-  const notificationRecipient = (env.ETC_NOTIFICATION_EMAIL || 'etc@etc-et.com').trim();
+  const notificationRecipient = (
+    env.ETC_NOTIFICATION_EMAIL || 'etc@etc-et.com, mohamed@etc-et.com'
+  ).trim();
   const canonicalRedirectEnabled = env.ENABLE_CANONICAL_REDIRECT === 'true';
   const frameGuardEnabled = env.ENABLE_FRAME_GUARD === 'true';
+  const databaseConfigured = /^postgres(ql)?:\/\//i.test(String(env.DATABASE_URL || '').trim());
+  const storageBackend: 'local' | 's3' =
+    String(env.STORAGE_BACKEND || 'local').trim().toLowerCase() === 's3' ? 's3' : 'local';
+  const s3Configured = Boolean(
+    env.S3_ENDPOINT?.trim() &&
+      env.S3_BUCKET?.trim() &&
+      env.S3_ACCESS_KEY_ID?.trim() &&
+      env.S3_SECRET_ACCESS_KEY?.trim()
+  );
+  const googleAuthCheckDisabled = env.DISABLE_GOOGLE_AUTH_CHECK === 'true';
 
   const flag = (msg: string, isCritical: boolean) => {
     if (strict && isCritical) {
@@ -105,8 +121,15 @@ export function validateServerEnv(
   if (isProduction && !frameGuardEnabled) {
     warnings.push('ENABLE_FRAME_GUARD is false (enable on standalone production hosting to emit X-Frame-Options: SAMEORIGIN).');
   }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(notificationRecipient)) {
-    errors.push('ETC_NOTIFICATION_EMAIL must be a valid email address.');
+  const recipientParts = notificationRecipient
+    .split(/[,;\s]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (
+    recipientParts.length === 0 ||
+    recipientParts.some((p) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p))
+  ) {
+    errors.push('ETC_NOTIFICATION_EMAIL must contain valid email address(es).');
   }
 
   return {
@@ -126,6 +149,10 @@ export function validateServerEnv(
       hasAllowedOrigins: Boolean(allowedOrigins),
       canonicalRedirectEnabled,
       frameGuardEnabled,
+      databaseConfigured,
+      storageBackend,
+      s3Configured,
+      googleAuthCheckDisabled,
       notificationRecipient,
     },
   };

@@ -1,9 +1,8 @@
 import type { IndustryItem } from '../types/domain';
 
 /**
- * Division 19: Industry-Specific Services (11 approved sectors).
- * Sector briefings outline tailored accounting, tax, corporate, advisory, and insurance considerations
- * without claiming unverified client engagements or excluded Customs & Logistics Advisory.
+ * 11 industry sectors outlining tailored accounting, tax, corporate,
+ * advisory, and social insurance considerations.
  */
 export const INDUSTRIES: IndustryItem[] = [
   {
@@ -151,7 +150,7 @@ export const INDUSTRIES: IndustryItem[] = [
       ar: [
         'إدارة التدفقات النقدية طويلة الأجل من الأقساط بالتزامن مع الاستحقاقات الضريبية',
         'توزيع تكاليف الأراضي والبنية التحتية والتشطيبات بدقة على مراحل المشروع',
-        'هيكلة الاستحواذات والمشروعات المشتركة وحوكمة الشركات ذات الغرض الخاص',
+        'تنظيم الاستحواذات والمشروعات المشتركة وحوكمة الشركات ذات الغرض الخاص',
       ],
     },
     servicesFocus: {
@@ -391,7 +390,7 @@ export const INDUSTRIES: IndustryItem[] = [
     challenges: {
       en: [
         'Distinguishing VAT-exempt financial supplies from taxable fee-based services',
-        'Maintaining documented AML/ABC, CTF, and sanctions compliance frameworks',
+        'Maintaining up-to-date AML/ABC, CTF, and sanctions compliance frameworks',
         'Designing resilient internal controls and governance reporting for committees',
       ],
       ar: [
@@ -423,10 +422,10 @@ export const INDUSTRIES: IndustryItem[] = [
     name: { en: 'Professional Services', ar: 'الخدمات المهنية والاستشارية' },
     summary: {
       en: 'Partner equity structuring, contract review, engagement profitability, outsourced finance, and tax compliance.',
-      ar: 'هيكلة حصص الشركاء ومراجعة العقود وربحية التكليفات وإسناد الإدارة المالية والامتثال الضريبي.',
+      ar: 'تنظيم حصص الشركاء ومراجعة العقود وربحية التكليفات والإسناد الخارجي للإدارة المالية والامتثال الضريبي.',
     },
     overview: {
-      en: 'Engineering consultancies, marketing agencies, architecture studios, and advisory partnerships focus on client delivery—relying on ETC for outsourced back-office accounting, partner agreements, contract reviews, utilization KPIs, and full tax/insurance compliance.',
+      en: 'Engineering consultancies, marketing agencies, design studios, and advisory partnerships focus on client delivery—relying on ETC for outsourced back-office accounting, partner agreements, contract reviews, utilization KPIs, and tax and social insurance compliance.',
       ar: 'تركز المكاتب الهندسية والاستشارية ووكالات التسويق والتصميم على خدمة عملائها، وتعتمد على ETC لإسناد المحاسبة وصياغة عقود الشراكة ومراجعة العقود التجارية ومؤشرات الربحية والامتثال الضريبي والتأميني.',
     },
     challenges: {

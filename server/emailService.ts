@@ -103,12 +103,31 @@ function getLinkSecret(): string {
   return process.env.FILE_LINK_SECRET?.trim() || FALLBACK_LINK_SECRET;
 }
 
+export const DEFAULT_NOTIFICATION_RECIPIENTS = [
+  'etc@etc-et.com',
+  'mohamed@etc-et.com',
+] as const;
+
+export function parseNotificationRecipients(raw?: string): string[] {
+  const source = (raw || DEFAULT_NOTIFICATION_RECIPIENTS.join(',')).trim();
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of source.split(/[,;\s]+/)) {
+    const email = part.trim().toLowerCase();
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || seen.has(email)) continue;
+    seen.add(email);
+    out.push(email);
+  }
+  return out.length > 0 ? out : [...DEFAULT_NOTIFICATION_RECIPIENTS];
+}
+
 export function getEmailConfigStatus(): EmailConfigStatus {
   const resendConfigured = Boolean(process.env.RESEND_API_KEY?.trim());
   const senderConfigured = Boolean(process.env.ETC_EMAIL_FROM?.trim());
   const replyToConfigured = Boolean(process.env.ETC_EMAIL_REPLY_TO?.trim());
   const webhookSecretConfigured = Boolean(process.env.RESEND_WEBHOOK_SECRET?.trim());
-  const notificationRecipient = (process.env.ETC_NOTIFICATION_EMAIL || 'etc@etc-et.com').trim();
+  const recipients = parseNotificationRecipients(process.env.ETC_NOTIFICATION_EMAIL);
+  const notificationRecipient = recipients.join(', ');
   const missing: string[] = [];
   if (!resendConfigured) missing.push('RESEND_API_KEY');
   if (!senderConfigured) missing.push('ETC_EMAIL_FROM (verified sender domain)');
@@ -308,7 +327,7 @@ export function buildNotificationEmailHtml(job: EmailNotificationJob): string {
   <div style="font-family:'Plus Jakarta Sans',Arial,sans-serif;background:#F5F7FA;padding:24px;color:#172033;direction:${dir};">
     <div style="max-width:660px;margin:0 auto;background:#FFFFFF;border:1px solid #CBD5E1;">
       <div style="background:#0B1F3A;color:#FFFFFF;padding:24px 28px;">
-        <p style="margin:0 0 6px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#93C5FD;">ETC — Egyptian For Consultations · Established 2009</p>
+        <p style="margin:0 0 6px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#93C5FD;">ETC — Egyptian Tax for Consultation · Established 2009</p>
         <h1 style="margin:0;font-size:20px;font-weight:600;">ETC – New Client Request</h1>
       </div>
       <div style="padding:24px 28px;">
@@ -334,7 +353,7 @@ export function buildNotificationEmailHtml(job: EmailNotificationJob): string {
         </div>
       </div>
       <div style="background:#F5F7FA;padding:14px 28px;border-top:1px solid #E2E8F0;font-size:12px;color:#475569;">
-        <p style="margin:0;">ETC (المصرية للاستشارات) · Owner &amp; General Manager: Mohamed Abdel Ghany</p>
+        <p style="margin:0;">ETC (المصرية للاستشارات الضريبية) · Owner &amp; General Manager: Mohamed Abdel Ghany</p>
         <p style="margin:4px 0 0;">01004549800 · 01027766844 · etc@etc-et.com · mohamed@etc-et.com</p>
       </div>
     </div>
@@ -374,7 +393,7 @@ export function buildNotificationEmailText(job: EmailNotificationJob): string {
     links,
     '',
     '---',
-    'ETC (Egyptian For Consultations / المصرية للاستشارات)',
+    'ETC (Egyptian Tax for Consultation / المصرية للاستشارات الضريبية)',
     '01004549800 | 01027766844 | etc@etc-et.com | mohamed@etc-et.com',
   ].join('\n');
 }
@@ -465,7 +484,7 @@ export async function attemptSendJob(jobId: string): Promise<EmailNotificationJo
     const response = await resend.emails.send(
       {
         from: fromAddress,
-        to: [job.recipient],
+        to: parseNotificationRecipients(job.recipient),
         replyTo: [replyTo],
         subject: buildNotificationSubject(job),
         html: buildNotificationEmailHtml(job),
@@ -670,18 +689,18 @@ export async function sendCustomerReply(input: {
   <div style="font-family:'Plus Jakarta Sans',Arial,sans-serif;background:#F5F7FA;padding:24px;color:#172033;direction:${dir};">
     <div style="max-width:640px;margin:0 auto;background:#FFFFFF;border:1px solid #CBD5E1;">
       <div style="background:#0B1F3A;color:#FFFFFF;padding:20px 24px;">
-        <p style="margin:0 0 4px;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:#93C5FD;">ETC — Egyptian For Consultations</p>
+        <p style="margin:0 0 4px;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:#93C5FD;">ETC — Egyptian Tax for Consultation</p>
         <h1 style="margin:0;font-size:17px;font-weight:600;">${escapeHtml(input.subject)}</h1>
       </div>
       <div style="padding:24px;font-size:14px;line-height:1.7;white-space:pre-wrap;">${escapeHtml(input.body)}</div>
       <div style="background:#F5F7FA;padding:14px 24px;border-top:1px solid #E2E8F0;font-size:12px;color:#475569;">
         <p style="margin:0;">Reference: ${escapeHtml(input.referenceId)}</p>
-        <p style="margin:4px 0 0;">ETC (المصرية للاستشارات) · 01004549800 · 01027766844 · etc@etc-et.com</p>
+        <p style="margin:4px 0 0;">ETC (المصرية للاستشارات الضريبية) · 01004549800 · 01027766844 · etc@etc-et.com · mohamed@etc-et.com</p>
       </div>
     </div>
   </div>`;
 
-  const text = `${input.body}\n\n---\nReference: ${input.referenceId}\nETC (Egyptian For Consultations)\n01004549800 | 01027766844 | etc@etc-et.com`;
+  const text = `${input.body}\n\n---\nReference: ${input.referenceId}\nETC (Egyptian Tax for Consultation)\n01004549800 | 01027766844 | etc@etc-et.com | mohamed@etc-et.com`;
 
   try {
     const resend = new Resend(apiKey);

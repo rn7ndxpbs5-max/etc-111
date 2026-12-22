@@ -95,7 +95,7 @@ export function expandCompact(
     summaryEn: r.sumEn,
     summaryAr: r.sumAr,
     introEn: `${r.en} is structured within ETC’s ${divisionId.replace(/-/g, ' ')} practice to deliver disciplined, transparent, and compliant execution tailored to your organization’s operational realities.`,
-    introAr: `تُقدم خدمة ${r.ar} ضمن هيكل الخدمات المهنية لـ ETC لإرساء تنفيذ منضبط وشفاف ومتوافق مع المتطلبات التنظيمية والتشغيلية الفعلية للمؤسسة.`,
+    introAr: `تُقدم خدمة ${r.ar} ضمن نطاق خدمات المصرية للاستشارات الضريبية (ETC) لتحقيق تنفيذ منضبط وواضح ومتوافق مع المتطلبات التنظيمية والتشغيلية لمؤسستك.`,
     challengesEn: r.chalEn,
     challengesAr: r.chalAr,
     approachEn: `Our specialists evaluate your current ${r.en.toLowerCase()} workflows, identify documentation and control gaps, and deliver a tailored implementation roadmap coordinated with your internal team.`,

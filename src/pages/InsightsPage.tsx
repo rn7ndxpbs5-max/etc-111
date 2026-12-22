@@ -11,17 +11,18 @@ import {
   TAX_KNOWLEDGE_CATEGORIES,
   estimateReadingTimeMinutes,
 } from '../utils/articleHelpers';
+import { isSafeHttpUrl } from '../utils/validation';
+import { SafeImage } from '../components/SafeImage';
 import { SeoHead } from '../components/SeoHead';
 
 export function InsightsPage() {
-  const { locale, t, navigate, publishedArticles } = useApp();
+  const { locale, t, navigate, localizeHref, publishedArticles } = useApp();
   const isAr = locale === 'ar';
 
   const [category, setCategory] = useState<TaxKnowledgeCategory | 'all'>('all');
   const [contentType, setContentType] = useState<ArticleContentType | 'all'>('all');
   const [query, setQuery] = useState('');
 
-  // Extra safety: strictly display published articles only on public page
   const publicArticles = useMemo(
     () => publishedArticles.filter((a) => a.status === 'published'),
     [publishedArticles]
@@ -58,37 +59,35 @@ export function InsightsPage() {
   }, [publicArticles]);
 
   const pageTitle = isAr
-    ? 'مركز المعرفة الضريبية | ETC'
-    : 'Tax Knowledge Center | ETC';
+    ? 'مركز المعرفة الضريبية | المصرية للاستشارات الضريبية (ETC)'
+    : 'Tax Knowledge Center | Egyptian Tax for Consultation (ETC)';
   const pageDesc = isAr
-    ? 'مرجع مهني ثنائي اللغة للتحديثات الضريبية المصرية، ضريبة الشركات، القيمة المضافة، الفاتورة والإيصال الإلكتروني، والضرائب الدولية استنادًا إلى المصادر الرسمية.'
+    ? 'مرجع مهني ثنائي اللغة للتحديثات الضريبية المصرية، ضريبة الشركات، ضريبة القيمة المضافة، الفاتورة والإيصال الإلكتروني، والضرائب الدولية استنادًا إلى المصادر الرسمية.'
     : 'Bilingual professional reference covering Egyptian tax updates, corporate tax, VAT, e-Invoicing, e-Receipts, international taxation, and transfer pricing based on official sources.';
 
   return (
     <div className="bg-white text-[#172033]">
       <SeoHead title={pageTitle} description={pageDesc} />
 
-      {/* Editorial Hero — Deep Navy with subtle Corporate Blue & Purple accents */}
       <section className="relative bg-[#0B1F3A] text-white py-16 lg:py-22 border-b border-[#5B21B6]/30 overflow-hidden">
         <div
           className="absolute inset-0 bg-[radial-gradient(circle_at_85%_20%,rgba(91,33,182,0.18),transparent_45%),radial-gradient(circle_at_15%_80%,rgba(37,99,235,0.22),transparent_45%)] pointer-events-none"
           aria-hidden="true"
         />
         <div className="relative max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#D8B4FE] mb-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#D8B4FE] mb-3">
             <BookOpen className="w-4 h-4" />
             <span>{isAr ? 'مركز المعرفة الضريبية والمهنية' : 'Tax Knowledge Center'}</span>
           </div>
           <h1 className="heading-balance text-[clamp(2rem,3.6vw,3.15rem)] font-semibold leading-tight max-w-3xl mb-4">
             {isAr
               ? 'رؤى ضريبية مصرية ودولية مستندة إلى المصادر الرسمية'
-              : 'Verified Egyptian & International Tax Insights'}
+              : 'Egyptian & International Tax Insights'}
           </h1>
           <p className="text-base text-slate-200 max-w-2xl leading-relaxed mb-8">
             {pageDesc}
           </p>
 
-          {/* Official Authoritative Source Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-4xl">
             {OFFICIAL_TAX_SOURCES.map((src) => (
               <a
@@ -114,12 +113,28 @@ export function InsightsPage() {
       </section>
 
       <section className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-14">
-        {/* Featured Published Article Banner */}
         {featuredArticle && category === 'all' && contentType === 'all' && !query && (
-          <article className="mb-12 grid grid-cols-1 lg:grid-cols-12 border border-slate-200 bg-[#F8FAFC] overflow-hidden">
+          <article className="service-card-premium group mb-12 grid grid-cols-1 lg:grid-cols-12 border border-slate-200 bg-[#F8FAFC] overflow-hidden">
+            {featuredArticle.imageUrl && isSafeHttpUrl(featuredArticle.imageUrl) && (
+              <div className="lg:col-span-12 relative aspect-[21/9] max-h-[360px] img-cinematic-frame bg-[#071B34]">
+                <SafeImage
+                  src={featuredArticle.imageUrl}
+                  alt={isAr ? featuredArticle.titleAr : featuredArticle.titleEn}
+                  className="w-full h-full object-cover"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-[#071B34]/75 via-[#071B34]/20 to-transparent pointer-events-none"
+                  aria-hidden="true"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-[2px] bg-[#C9A34E]"
+                />
+              </div>
+            )}
             <div className="lg:col-span-8 p-8 sm:p-10">
               <div className="flex flex-wrap items-center gap-2 mb-4">
-                <span className="text-[11px] font-semibold uppercase tracking-wide px-2.5 py-1 bg-[#F3E8FF] text-[#5B21B6] border border-[#D8B4FE]">
+                <span className="text-[11px] font-semibold px-2.5 py-1 bg-[#F3E8FF] text-[#5B21B6] border border-[#D8B4FE] transition-colors duration-300 group-hover:bg-[#071B34] group-hover:text-[#E7D5A3] group-hover:border-[#071B34]">
                   {isAr ? 'مقال مميز' : 'Featured Insight'}
                 </span>
                 <span className="text-[11px] font-semibold px-2.5 py-1 bg-white text-[#174A8B] border border-blue-200">
@@ -137,19 +152,22 @@ export function InsightsPage() {
               <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed mb-6 max-w-2xl">
                 {isAr ? featuredArticle.excerptAr : featuredArticle.excerptEn}
               </p>
-              <button
-                type="button"
-                onClick={() => navigate(`/insights/${featuredArticle.slug}`)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0B1F3A] hover:bg-[#174A8B] text-white text-xs font-semibold cursor-pointer transition-colors"
+              <a
+                href={localizeHref(`/insights/${featuredArticle.slug}`)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(`/insights/${featuredArticle.slug}`);
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#071B34] hover:bg-[#102B50] text-white text-xs font-semibold transition-colors"
               >
-                <span>{isAr ? 'قراءة التحليل الكامل' : 'Read Full Publication'}</span>
-                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
-              </button>
+                <span>{isAr ? 'قراءة المقال كاملًا' : 'Read Full Publication'}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#C9A34E] transition-transform duration-300 ease-out group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
+              </a>
             </div>
             <div className="lg:col-span-4 bg-[#0B1F3A] text-white p-8 flex flex-col justify-between gap-6 border-t lg:border-t-0 lg:border-s border-slate-200">
               <div className="space-y-3 text-xs">
-                <p className="text-[#93C5FD] font-semibold uppercase tracking-wide">
-                  {isAr ? 'بيانات التحقق والمصدر' : 'Verification Metadata'}
+                <p className="text-[#93C5FD] font-semibold">
+                  {isAr ? 'بيانات المصدر' : 'Source Details'}
                 </p>
                 {featuredArticle.sourceName && (
                   <p className="text-slate-200">
@@ -157,17 +175,17 @@ export function InsightsPage() {
                     {featuredArticle.sourceName}
                   </p>
                 )}
-                {featuredArticle.lastVerifiedAt && (
+                {featuredArticle.publishedAt && (
                   <p className="text-slate-200 tabular-nums">
-                    <span className="text-slate-400 block mb-0.5">{isAr ? 'آخر تحقق' : 'Last Verified'}</span>
-                    {formatLocalizedDate(featuredArticle.lastVerifiedAt, locale)}
+                    <span className="text-slate-400 block mb-0.5">{isAr ? 'تاريخ النشر' : 'Published'}</span>
+                    {formatLocalizedDate(featuredArticle.publishedAt, locale)}
                   </p>
                 )}
               </div>
               <div className="flex items-center gap-2 text-xs text-slate-300">
                 <Clock className="w-3.5 h-3.5 text-[#D8B4FE]" />
                 <span>
-                  {estimateReadingTimeMinutes(featuredArticle, locale)}{' '}
+                  <bdi dir="ltr">{estimateReadingTimeMinutes(featuredArticle, locale)}</bdi>{' '}
                   {isAr ? 'دقائق قراءة' : 'min read'}
                 </span>
               </div>
@@ -175,7 +193,6 @@ export function InsightsPage() {
           </article>
         )}
 
-        {/* Search & Content Type Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200 mb-8">
           <div className="relative w-full lg:max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
@@ -217,10 +234,9 @@ export function InsightsPage() {
           </div>
         </div>
 
-        {/* Main 14-Category Directory Sidebar + Publication Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <aside className="lg:col-span-3 space-y-1 border border-slate-200 bg-[#F8FAFC] p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#174A8B] px-2.5 pt-1 pb-2 border-b border-slate-200 mb-2">
+            <p className="text-[11px] font-semibold text-[#174A8B] px-2.5 pt-1 pb-2 border-b border-slate-200 mb-2">
               {isAr ? 'التصنيفات الضريبية (14)' : 'Tax Categories (14)'}
             </p>
             <button
@@ -248,9 +264,9 @@ export function InsightsPage() {
                       : 'text-slate-700 hover:bg-white'
                   }`}
                 >
-                  <span className="truncate">
-                    <span className="font-mono text-[10px] opacity-60 me-1.5 tabular-nums">{cat.code}</span>
-                    {isAr ? cat.labelAr : cat.labelEn}
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[10px] opacity-60 tabular-nums shrink-0">{cat.code}</span>
+                    <span className="truncate">{isAr ? cat.labelAr : cat.labelEn}</span>
                   </span>
                   <span className="font-mono text-[10px] opacity-75 tabular-nums shrink-0">{cnt}</span>
                 </button>
@@ -265,8 +281,8 @@ export function InsightsPage() {
                 <h2 className="text-xl font-semibold text-[#0B1F3A] mb-3">
                   {publicArticles.length === 0
                     ? isAr
-                      ? 'المنشورات قيد المراجعة المهنية قبل النشر'
-                      : 'Publications Are Undergoing Professional Review'
+                      ? 'المقالات قيد المراجعة المهنية قبل النشر'
+                      : 'Publications Are Under Editorial Review'
                     : isAr
                       ? 'لا توجد مقالات مطابقة للبحث'
                       : 'No Matching Publications Found'}
@@ -274,8 +290,8 @@ export function InsightsPage() {
                 <p className="text-sm text-slate-600 leading-relaxed max-w-xl mx-auto mb-6">
                   {publicArticles.length === 0
                     ? isAr
-                      ? 'تلتزم ETC بنشر التحديثات الضريبية والتحليلات المهنية فقط بعد التحقق من المصادر الرسمية واعتمادها تحريريًا. يمكنك التواصل مباشرة مع مستشارينا لأي استفسار ضريبي حالي.'
-                      : 'ETC publishes tax updates and technical analyses only after official source verification and editorial approval. Reach out to our advisors directly for any current tax inquiry.'
+                      ? 'تنشر ETC التحديثات الضريبية والتحليلات المهنية بعد مراجعتها تحريريًا واستنادًا إلى المصادر الرسمية. يمكنك التواصل مباشرة مع مستشارينا لأي استفسار ضريبي حالي.'
+                      : 'ETC publishes tax updates and technical analyses following editorial review based on official sources. Reach out to our advisors directly for any current tax inquiry.'
                     : isAr
                       ? 'جرّب تغيير التصنيف أو مسح نص البحث لعرض المنشورات المتاحة.'
                       : 'Try selecting a different category or clearing your search query.'}
@@ -283,17 +299,17 @@ export function InsightsPage() {
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
-                    onClick={() => navigate('/rfp')}
-                    className="px-5 py-2.5 bg-[#0B1F3A] hover:bg-[#174A8B] text-white text-xs font-semibold cursor-pointer"
+                    onClick={() => navigate('/contact')}
+                    className="px-6 py-2.5 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-xs font-semibold cursor-pointer"
                   >
-                    {isAr ? 'اطلب استشارة ضريبية' : 'Request a Consultation'}
+                    {t.nav.contact}
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate('/contact')}
-                    className="px-5 py-2.5 border border-slate-300 text-[#0B1F3A] hover:border-[#0B1F3A] text-xs font-semibold cursor-pointer"
+                    onClick={() => navigate('/services')}
+                    className="px-6 py-2.5 border border-slate-300 text-[#071B34] hover:border-[#071B34] text-xs font-semibold cursor-pointer"
                   >
-                    {isAr ? 'تواصل مع مستشار ETC' : 'Contact an ETC Advisor'}
+                    {t.hero.secondaryCta}
                   </button>
                 </div>
               </div>
@@ -305,54 +321,79 @@ export function InsightsPage() {
                   return (
                     <article
                       key={art.id || art.slug}
-                      className="border border-slate-200 bg-white p-6 flex flex-col justify-between hover:border-[#174A8B] transition-colors"
+                      className="service-card-premium group border border-slate-200 bg-white flex flex-col justify-between overflow-hidden"
                     >
                       <div>
-                        <div className="flex flex-wrap items-center gap-2 mb-3">
-                          <span
-                            className={`text-[10.5px] font-semibold px-2 py-0.5 border ${
-                              art.contentType === 'official_update'
-                                ? 'bg-blue-50 text-[#174A8B] border-blue-200'
-                                : 'bg-[#F3E8FF] text-[#5B21B6] border-[#D8B4FE]'
-                            }`}
-                          >
-                            {getContentTypeLabel(art.contentType, locale)}
-                          </span>
-                          <span className="text-[11px] text-slate-500">
-                            {isAr ? meta.shortAr : meta.shortEn}
-                          </span>
-                        </div>
-                        <h2 className="text-lg font-semibold text-[#0B1F3A] mb-2 leading-snug">
+                        {art.imageUrl && isSafeHttpUrl(art.imageUrl) && (
                           <a
-                            href={`/insights/${art.slug}`}
+                            href={localizeHref(`/insights/${art.slug}`)}
                             onClick={(e) => {
                               e.preventDefault();
                               navigate(`/insights/${art.slug}`);
                             }}
-                            className="hover:text-[#174A8B] transition-colors"
+                            className="block relative aspect-[16/9] img-cinematic-frame bg-[#071B34]"
                           >
-                            {isAr ? art.titleAr : art.titleEn}
+                            <SafeImage
+                              src={art.imageUrl}
+                              alt={isAr ? art.titleAr : art.titleEn}
+                              className="w-full h-full object-cover"
+                            />
+                            <div
+                              className="absolute inset-0 bg-gradient-to-t from-[#071B34]/70 via-[#071B34]/15 to-transparent transition-opacity duration-300 pointer-events-none"
+                              aria-hidden="true"
+                            />
                           </a>
-                        </h2>
-                        <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
-                          {isAr ? art.excerptAr : art.excerptEn}
-                        </p>
+                        )}
+                        <div className="p-6 pb-0">
+                          <div className="flex flex-wrap items-center gap-2 mb-3">
+                            <span
+                              className={`text-[10.5px] font-semibold px-2 py-0.5 border transition-colors duration-300 ${
+                                art.contentType === 'official_update'
+                                  ? 'bg-blue-50 text-[#174A8B] border-blue-200 group-hover:bg-[#071B34] group-hover:text-white group-hover:border-[#071B34]'
+                                  : 'bg-[#F3E8FF] text-[#5B21B6] border-[#D8B4FE] group-hover:bg-[#071B34] group-hover:text-[#E7D5A3] group-hover:border-[#071B34]'
+                              }`}
+                            >
+                              {getContentTypeLabel(art.contentType, locale)}
+                            </span>
+                            <span className="text-[11px] text-slate-500 transition-colors duration-300 group-hover:text-[#071B34]">
+                              {isAr ? meta.shortAr : meta.shortEn}
+                            </span>
+                          </div>
+                          <h2 className="text-lg font-semibold text-[#0B1F3A] mb-2 leading-snug">
+                            <a
+                              href={localizeHref(`/insights/${art.slug}`)}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                navigate(`/insights/${art.slug}`);
+                              }}
+                              className="hover:text-[#174A8B] transition-colors"
+                            >
+                              {isAr ? art.titleAr : art.titleEn}
+                            </a>
+                          </h2>
+                          <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
+                            {isAr ? art.excerptAr : art.excerptEn}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+                      <div className="mx-6 mt-5 pt-4 pb-6 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
                         <div className="text-slate-500 tabular-nums">
                           {art.publishedAt ? formatLocalizedDate(art.publishedAt, locale) : ''}
                           {art.publishedAt ? ' · ' : ''}
-                          {readMin} {isAr ? 'د' : 'min'}
+                          <bdi dir="ltr">{readMin}</bdi> {isAr ? 'د' : 'min'}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/insights/${art.slug}`)}
-                          className="inline-flex items-center gap-1 font-semibold text-[#174A8B] hover:text-[#0B1F3A] cursor-pointer"
+                        <a
+                          href={localizeHref(`/insights/${art.slug}`)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            navigate(`/insights/${art.slug}`);
+                          }}
+                          className="inline-flex items-center gap-1 font-semibold text-[#071B34] hover:text-[#102B50]"
                         >
                           <span>{isAr ? 'قراءة المقال' : 'Read Article'}</span>
-                          <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
-                        </button>
+                          <ArrowRight className="w-3.5 h-3.5 text-[#C9A34E] transition-transform duration-300 ease-out group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
+                        </a>
                       </div>
                     </article>
                   );

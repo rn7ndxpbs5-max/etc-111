@@ -10,6 +10,7 @@ import {
   escapeHtml,
   formatCairoTimestamp,
   MAX_INLINE_EMAIL_BYTES,
+  parseNotificationRecipients,
   signFileDownloadToken,
   verifyFileDownloadToken,
   verifyResendWebhookSignature,
@@ -138,4 +139,13 @@ test('email subject, text, and HTML builders match required format and escape un
   assert.ok(text.includes('Request Status: NEW'));
   assert.ok(text.includes('ETC-RFP-20261219-ABCD1234'));
   assert.ok(text.includes('Africa/Cairo'));
+});
+
+test('parseNotificationRecipients defaults to both etc@etc-et.com and mohamed@etc-et.com and deduplicates lists', () => {
+  assert.deepEqual(parseNotificationRecipients(''), ['etc@etc-et.com', 'mohamed@etc-et.com']);
+  assert.deepEqual(
+    parseNotificationRecipients('etc@etc-et.com, mohamed@etc-et.com, ETC@etc-et.com'),
+    ['etc@etc-et.com', 'mohamed@etc-et.com']
+  );
+  assert.deepEqual(parseNotificationRecipients('single@etc-et.com'), ['single@etc-et.com']);
 });

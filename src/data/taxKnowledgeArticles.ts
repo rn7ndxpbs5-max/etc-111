@@ -312,17 +312,17 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     excerptAr:
       'تنظم المواد 35 إلى 37 و71 من القانون 206 لسنة 2020 إلزامية الفاتورة الإلكترونية (B2B) والتوقيع الإلكتروني والغرامات بين 20,000 و100,000 جنيه واعتماد التكاليف.',
     bodyEn:
-      'Egypt’s B2B Electronic Invoicing (e-Invoice) system is anchored in the Unified Tax Procedures Law No. 206 of 2020.\n\nArticle 35 mandates that taxpayers record commercial sales and purchases on an approved electronic platform and issue electronically signed documents for each transaction. Article 36 establishes that valid electronic documents carry full legal standing replacing paper invoices. Article 37 confirms the electronic tax-invoice mandate, while Article 71 prescribes administrative fines ranging from EGP 20,000 to EGP 100,000 for non-compliance.\n\nCrucially, tax deductibility for corporate expenses and input VAT recovery both require compliant electronic invoices or receipts registered through the ETA platform.',
+      'Egypt’s B2B Electronic Invoicing (e-Invoice) system is anchored in the Unified Tax Procedures Law No. 206 of 2020.\n\nArticle 35 requires taxpayers to record commercial sales and purchases on the designated electronic platform and issue electronically signed documents for each transaction. Article 36 establishes that valid electronic documents carry full legal standing replacing paper invoices. Article 37 confirms electronic tax-invoice issuance, while Article 71 prescribes administrative fines ranging from EGP 20,000 to EGP 100,000 for non-compliance.\n\nCrucially, tax deductibility for corporate expenses and input VAT recovery both require compliant electronic invoices or receipts registered through the ETA platform.',
     bodyAr:
-      'تستند منظومة الفاتورة الإلكترونية المصرية (B2B) إلى قانون الإجراءات الضريبية الموحد رقم 206 لسنة 2020.\n\nوتلزم المادة 35 الممولين بتسجيل المبيعات والمشتريات على نظام إلكتروني معتمد وإصدار مستند موقع إلكترونياً لكل معاملة. وتقرر المادة 36 حجية المستندات الإلكترونية كبديل قانوني عن الفواتير الورقية، وتؤكد المادة 37 إصدار الفاتورة الضريبية إلكترونياً، فيما تفرض المادة 71 غرامات تتراوح بين 20,000 و100,000 جنيه مصري عند عدم الالتزام.\n\nويرتبط قبول المصروفات واجبة الخصم ضريبياً وخصم ضريبة المدخلات بوجود فواتير أو إيصالات إلكترونية معتمدة ومسجلة عبر منصة مصلحة الضرائب.',
+      'تستند منظومة الفاتورة الإلكترونية المصرية (B2B) إلى قانون الإجراءات الضريبية الموحد رقم 206 لسنة 2020.\n\nوتلزم المادة 35 الممولين بتسجيل المبيعات والمشتريات على نظام إلكتروني رسمي وإصدار مستند موقع إلكترونيًا لكل معاملة. وتقرر المادة 36 حجية المستندات الإلكترونية كبديل قانوني عن الفواتير الورقية، وتؤكد المادة 37 إصدار الفاتورة الضريبية إلكترونيًا، فيما تفرض المادة 71 غرامات تتراوح بين 20,000 و100,000 جنيه مصري عند عدم الالتزام.\n\nويرتبط قبول المصروفات واجبة الخصم ضريبيًا وخصم ضريبة المدخلات بوجود فواتير أو إيصالات إلكترونية مستوفاة ومسجلة عبر منصة مصلحة الضرائب.',
     implicationsEn:
       'Companies whose suppliers remain outside the e-invoice platform risk losing both CIT expense deductibility and input VAT recovery unless alternative legal exceptions apply.',
     implicationsAr:
       'تواجه الشركات التي تتعامل مع موردين غير ملتزمين بالمنظومة مخاطر رفض خصم التكاليف في ضريبة الدخل ورفض خصم ضريبة المدخلات ما لم تنطبق استثناءات قانونية.',
     complianceNotesEn:
-      'Ensure ERP/billing software uses approved ETA SDK schemas, valid GS1 or EGS item coding, active digital signature tokens, and real-time UUID archiving.',
+      'Ensure ERP/billing software uses official ETA SDK schemas, valid GS1 or EGS item coding, active digital signature tokens, and real-time UUID archiving.',
     complianceNotesAr:
-      'تحقق من توافق نظام الفوترة مع مواصفات SDK المعتمدة من المصلحة، وتكويد الأصناف بنظام GS1 أو EGS، وصلاحية التوقيع الإلكتروني، وحفظ المعرفات الفريدة لكل فاتورة.',
+      'تحقق من توافق نظام الفوترة مع مواصفات SDK الرسمية الصادرة عن المصلحة، وتكويد الأصناف بنظام GS1 أو EGS، وصلاحية التوقيع الإلكتروني، وحفظ المعرفات الفريدة لكل فاتورة.',
     legislationRefEn: 'Unified Tax Procedures Law No. 206 of 2020 (Art. 35, 36, 37 & 71)',
     legislationRefAr: 'قانون الإجراءات الضريبية الموحد رقم 206 لسنة 2020 (المواد 35 و36 و37 و71)',
     sourceName: 'Egyptian Tax Authority',
@@ -385,7 +385,7 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     excerptEn:
       'An overview of the OECD/G20 GloBE Model Rules establishing a 15% minimum effective tax rate for multinational groups exceeding €750 million in consolidated revenue.',
     excerptAr:
-      'نظرة عامة على قواعد GloBE النموذجية لمنظمة OECD/G20 التي تقرر حداً أدنى فعلياً للضريبة بنسبة 15% للمجموعات التي تتجاوز إيراداتها المجمعة 750 مليون يورو.',
+      'نظرة عامة على قواعد GloBE النموذجية لمنظمة OECD/G20 التي تقرر حدًا أدنى عالميًا للضريبة بنسبة 15% للمجموعات التي تتجاوز إيراداتها المجمعة 750 مليون يورو.',
     bodyEn:
       'The OECD/G20 Global Anti-Base Erosion (GloBE) Model Rules—known as Pillar Two—form part of the international Two-Pillar Solution addressing the tax challenges of the digitalized economy.\n\nThe framework applies to multinational enterprise (MNE) groups with annual consolidated revenues of €750 million or more in at least two of the four preceding fiscal years. It aims to ensure a minimum effective tax rate (ETR) of 15% in each jurisdiction where the group operates, implemented through mechanisms including the Income Inclusion Rule (IIR), Undertaxed Profits Rule (UTPR), and Qualified Domestic Minimum Top-up Tax (QDMTT) where adopted by jurisdictions.\n\nMultinational groups with Egyptian subsidiaries—especially those operating in free zones or enjoying tax incentives—should monitor both home-country enactment timelines and Egyptian policy developments.',
     bodyAr:
@@ -468,11 +468,11 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     bodyEn:
       'The 2022 Edition of the OECD Transfer Pricing Guidelines for Multinational Enterprises and Tax Administrations consolidates major post-BEPS technical guidance governing the arm’s length principle.\n\nKey updates incorporated into the 2022 text include revised guidance on the Transactional Profit Split Method, the approach to Hard-to-Value Intangibles (HTVI), and Chapter X covering transfer pricing aspects of financial transactions—such as intra-group loans, cash pooling, hedging, and financial guarantees.\n\nEgyptian tax practice under the Egyptian Transfer Pricing Guidelines (ETPG) regularly references OECD methodology when evaluating CUP, Resale Price, Cost Plus, TNMM, and Profit Split studies.',
     bodyAr:
-      'توحد نسخة عام 2022 من إرشادات تسعير المعاملات الصادرة عن منظمة OECD الأطر الفنية المحدثة لتطبيق مبدأ السعر المحايد بين المنشآت المرتبطة.\n\nوتشمل أبرز التحديثات المدمجة إرشادات طريقة تقسيم الأرباح، ومنهجية الأصول غير الملموسة صعبة التقييم (HTVI)، والفصل العاشر الخاص بالمعاملات المالية بين شركات المجموعة مثل القروض البينية وتجميع السيولة والضمانات المالية.\n\nوتستند الممارسة المصرية في الدليل المصري لتسعير المعاملات إلى المنهجيات المعتمدة من OECD عند تقييم دراسات السعر المقارن وسعر إعادة البيع والتكلفة المضافة وصافي هامش المعاملة وتقسيم الأرباح.',
+      'توحد نسخة عام 2022 من إرشادات تسعير المعاملات الصادرة عن منظمة OECD الأطر الفنية المحدثة لتطبيق مبدأ السعر المحايد بين المنشآت المرتبطة.\n\nوتشمل أبرز التحديثات المدمجة إرشادات طريقة تقسيم الأرباح، ومنهجية الأصول غير الملموسة صعبة التقييم (HTVI)، والفصل العاشر الخاص بالمعاملات المالية بين شركات المجموعة مثل القروض البينية وتجميع السيولة والضمانات المالية.\n\nوتستند الممارسة المصرية في الدليل المصري لتسعير المعاملات إلى المنهجيات الرسمية من OECD عند تقييم دراسات السعر المقارن وسعر إعادة البيع والتكلفة المضافة وصافي هامش المعاملة وتقسيم الأرباح.',
     implicationsEn:
       'Intercompany financing and management-fee charges should be supported by formal economic rationale, benefit tests, and creditworthiness benchmarking rather than ad-hoc markups.',
     implicationsAr:
-      'يجب تدعيم التمويل البيني وأتعاب الإدارة بدراسات اقتصادية واختبارات منفعة وتقييم الجدارة الائتمانية بدلاً من النسب التقديرية غير الموثقة.',
+      'يجب تدعيم التمويل البيني وأتعاب الإدارة بدراسات اقتصادية واختبارات منفعة وتقييم الجدارة الائتمانية بدلاً من النسب التقديرية غير المؤيدة بمستندات.',
     complianceNotesEn:
       'Document functional, asset, and risk (FAR) profiles accurately and refresh comparable-company benchmark searches periodically.',
     complianceNotesAr:
@@ -507,7 +507,7 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     bodyEn:
       'Egypt maintains an extensive network of bilateral Double Taxation Treaties (DTTs) as well as multilateral international tax instruments accessible through the Egyptian Tax Authority’s International Taxation portal.\n\nIn practice, claiming reduced treaty withholding tax rates or exemptions on cross-border interest, royalties, or service fees is not automatic at the point of payment. Under established administrative practice, Egyptian payers typically withhold tax at the statutory domestic rate (often 20% under Article 56 of Law No. 91 of 2005), after which the non-resident recipient may submit a formal refund claim.\n\nSupporting dossiers normally require a duly authenticated tax residency certificate, proof of beneficial ownership, the underlying agreement, payment evidence, and required statutory declarations.',
     bodyAr:
-      'تتمتع مصر بشبكة واسعة من اتفاقيات تجنب الازدواج الضريبي الثنائية بالإضافة إلى الأطر متعددة الأطراف المنشورة عبر بوابة الضرائب الدولية بمصلحة الضرائب المصرية.\n\nوعملياً، لا يُطبَّق الإعفاء أو السعر المخفض بموجب الاتفاقية تلقائياً عند السداد في جميع الحالات، إذ جرى العمل إدارياً على استقطاع الضريبة بالسعر المحلي (غالباً 20% وفق المادة 56 من القانون 91 لسنة 2005) ثم تقدم المستفيد غير المقيم بطلب استرداد رسمي.\n\nويتطلب ملف الاسترداد عادةً شهادة إقامة ضريبية موثقة، وإقرار المالك المستفيد، والعقد المبرم، ومستندات التحويل البنكي والإقرارات التنظيمية اللازمة.',
+      'تتمتع مصر بشبكة واسعة من اتفاقيات تجنب الازدواج الضريبي الثنائية بالإضافة إلى الأطر متعددة الأطراف المنشورة عبر بوابة الضرائب الدولية بمصلحة الضرائب المصرية.\n\nوعمليًا، لا يُطبَّق الإعفاء أو السعر المخفض بموجب الاتفاقية تلقائيًا عند السداد في جميع الحالات، إذ جرى العمل إداريًا على استقطاع الضريبة بالسعر المحلي (غالبًا 20% وفق المادة 56 من القانون 91 لسنة 2005) ثم تقدم المستفيد غير المقيم بطلب استرداد رسمي.\n\nويتطلب ملف الاسترداد عادةً شهادة إقامة ضريبية مصدّقة رسميًا، وإقرار المالك المستفيد، والعقد المبرم، ومستندات التحويل البنكي والإقرارات التنظيمية اللازمة.',
     implicationsEn:
       'Cross-border contracts should specify explicitly who bears Egyptian withholding tax (gross-up clauses) and obligate the foreign supplier to supply timely tax residency certificates.',
     implicationsAr:
@@ -624,7 +624,7 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     implicationsEn:
       'Disorganized or incomplete source documentation frequently turns defensible commercial deductions into disallowed tax adjustments during audits.',
     implicationsAr:
-      'يؤدي نقص أو عدم انتظام المستندات المؤيدة غالباً إلى استبعاد مصروفات فعلية وإجراء فروق فحص ضريبي كان يمكن تفاديها.',
+      'يؤدي نقص أو عدم انتظام المستندات المؤيدة غالباً إلى استبعاد مصروفات قائمة ومؤيدة وإجراء فروق فحص ضريبي كان يمكن تفاديها.',
     complianceNotesEn:
       'Back up electronic invoice UUID logs, retain signed supplier contracts, and reconcile VAT returns, WHT forms, and annual financial statements monthly.',
     complianceNotesAr:
@@ -657,11 +657,11 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     bodyEn:
       'When the Egyptian Tax Authority initiates a tax inspection (for Corporate Income Tax, VAT, Payroll, Stamp Duty, or Withholding Tax), readiness begins well before formal notification.\n\nA disciplined pre-audit review reconciles audited financial statements against submitted tax returns, VAT monthly declarations, quarterly WHT statements, social insurance Form 2 records, and ETA e-Invoice/e-Receipt portal summaries. Any variance—such as timing differences, credit notes, export documentation, or FX translations—should be mapped and evidenced in advance.\n\nDuring the audit, maintain a single controlled document log tracking every file requested by and delivered to the inspector, and document all legal objections clearly within statutory deadlines.',
     bodyAr:
-      'تبدأ الجاهزية للفحص الضريبي لدى مصلحة الضرائب المصرية (سواء لضريبة الدخل أو القيمة المضافة أو المرتبات أو الدمغة أو الخصم) قبل وصول إخطار الفحص بوقت كافٍ.\n\nوتتضمن المراجعة المسبقة مطابقة القوائم المالية المعتمدة مع الإقرارات الضريبية المقدمة، وإقرارات القيمة المضافة الشهرية، ونماذج الخصم ربع السنوية، واستمارة 2 تأمينات، وإجماليات بوابة الفاتورة والإيصال الإلكتروني، وتوثيق أي فروق توقيت أو إشعارات خصم أو مستندات تصدير.\n\nوأثناء الفحص، يُنصح بإمساك سجل موحد لضبط المستندات المطلوبة والمسلَّمة للمأمور، وتدوين كافة الاعتراضات القانونية بدقة خلال المواعيد النظامية.',
+      'تبدأ الجاهزية للفحص الضريبي لدى مصلحة الضرائب المصرية (سواء لضريبة الدخل أو القيمة المضافة أو المرتبات أو الدمغة أو الخصم) قبل وصول إخطار الفحص بوقت كافٍ.\n\nوتتضمن المراجعة المسبقة مطابقة القوائم المالية الرسمية مع الإقرارات الضريبية المقدمة، وإقرارات القيمة المضافة الشهرية، ونماذج الخصم ربع السنوية، واستمارة 2 تأمينات، وإجماليات بوابة الفاتورة والإيصال الإلكتروني، وتوثيق أي فروق توقيت أو إشعارات خصم أو مستندات تصدير.\n\nوأثناء الفحص، يُنصح بإمساك سجل موحد لضبط المستندات المطلوبة والمسلَّمة للمأمور، وتدوين كافة الاعتراضات القانونية بدقة خلال المواعيد النظامية.',
     implicationsEn:
       'Responding with reconciled schedules reduces estimated assessments and positions the taxpayer strongly if unresolved issues proceed to Internal Committees or Appeal Committees.',
     implicationsAr:
-      'يسهم تقديم مطابقات موثقة في تقليص التقديرات الجزافية وتقوية المركز القانوني للممول أمام اللجان الداخلية ولجان الطعن.',
+      'يسهم تقديم مطابقات منظمة ومؤيدة في تقليص التقديرات الجزافية وتقوية المركز القانوني للممول أمام اللجان الداخلية ولجان الطعن.',
     complianceNotesEn:
       'Observe statutory objection timelines strictly—missing an objection deadline can render an assessment final regardless of underlying technical merits.',
     complianceNotesAr:
@@ -808,7 +808,7 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     excerptEn:
       'Structuring pre-acquisition tax reviews across historical CIT, VAT, WHT, transfer pricing, payroll, and social insurance exposures in Egyptian transactions.',
     excerptAr:
-      'هيكلة الفحص الضريبي قبل الاستحواذ لتقييم المخاطر التاريخية في ضريبة الدخل والقيمة المضافة والخصم وتسعير المعاملات والمرتبات والتأمينات.',
+      'تنظيم الفحص الضريبي قبل الاستحواذ لتقييم المخاطر التاريخية في ضريبة الدخل والقيمة المضافة والخصم وتسعير المعاملات والمرتبات والتأمينات.',
     bodyEn:
       'In Egyptian mergers, acquisitions, and private-equity investments, hidden historical tax exposures can materially alter enterprise valuation and post-closing cash flow.\n\nA structured tax due diligence review inspects open statutory assessment years across Corporate Income Tax, Value Added Tax, Payroll Tax, Withholding Tax (domestic and Article 56 cross-border), Stamp Duty, Transfer Pricing disclosures, e-Invoicing compliance, and Social Insurance files. It distinguishes confirmed assessments from contingent risks, unfiled returns, and contractual indemnity items.\n\nPost-2026 amendments under Law No. 151 of 2026 (covering holding-company participation exemptions and unlisted share capital-gains adjustments after 3+ years) also directly affect acquisition-vehicle design and exit modeling.',
     bodyAr:
@@ -847,13 +847,13 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     excerptAr:
       'كيف تميّز الإدارات المالية ولجان المراجعة بين التخطيط الضريبي المشروع ومخاطر عدم الامتثال عبر الرقابة الداخلية والتوثيق والفحص الوقائي الدوري.',
     bodyEn:
-      'Tax risk management integrates tax governance directly into corporate internal controls rather than treating taxes solely as a year-end compliance exercise.\n\nA resilient framework covers four core pillars: (1) clear role segregation for filing, reconciliation, and payment approvals; (2) preventive tax health checks across CIT, VAT, WHT, payroll, and e-Invoicing before statutory audits; (3) documented legal support for material positions, incentives, and related-party pricing; and (4) board-level visibility into open disputes, contingent liabilities, and legislative changes.\n\nIn Egypt’s rapidly evolving legislative environment—spanning the 2025 First Package and 2026 Second Package—continuous monitoring prevents unexpected cash-flow shocks.',
+      'Tax risk management integrates tax governance directly into corporate internal controls rather than treating taxes solely as a year-end compliance exercise.\n\nA resilient framework covers four core pillars: (1) clear role segregation for filing, reconciliation, and payment sign-offs; (2) preventive tax health checks across CIT, VAT, WHT, payroll, and e-Invoicing before statutory audits; (3) clear legal support for material positions, incentives, and related-party pricing; and (4) board-level visibility into open disputes, contingent liabilities, and legislative changes.\n\nIn Egypt’s rapidly evolving legislative environment—spanning the 2025 First Package and 2026 Second Package—continuous monitoring prevents unexpected cash-flow shocks.',
     bodyAr:
       'تدمج إدارة المخاطر الضريبية الحوكمة الضريبية داخل منظومة الرقابة الداخلية بدلاً من التعامل مع الضرائب كإجراء سنوي منفصل.\n\nيقوم الإطار الفعّال على أربع ركائز: (1) فصل الصلاحيات في إعداد الإقرارات والمطابقات واعتماد السداد، (2) الفحص الوقائي الدوري لضريبة الدخل والقيمة المضافة والخصم والمرتبات والفاتورة الإلكترونية، (3) التوثيق القانوني للمواقف الجوهرية وتسعير المعاملات، و(4) تقارير دورية لمجلس الإدارة حول النزاعات القائمة والتغيرات التشريعية.\n\nوفي ظل التطور التشريعي السريع في مصر بين حزمتي 2025 و2026، يحمي الرصد المستمر المؤسسة من مفاجآت السيولة والغرامات.',
     implicationsEn:
       'Boards and audit committees gain more predictable effective tax rates and faster external audit sign-offs when tax contingencies are quantified quarterly.',
     implicationsAr:
-      'يمنح التقييم الربع سنوي للمواقف الضريبية مجالس الإدارة وضوحاً أكبر حول معدل الضريبة الفعلي ويسرّع أعمال المراجعة الخارجية.',
+      'يمنح التقييم الربع سنوي للمواقف الضريبية مجالس الإدارة وضوحاً أكبر حول معدل الضريبة الساري ويسرّع أعمال المراجعة الخارجية.',
     complianceNotesEn:
       'Ensure tax planning relies solely on lawful statutory provisions backed by commercial substance and contemporaneous documentation.',
     complianceNotesAr:
@@ -877,14 +877,14 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     status: 'pending_review',
     contentType: 'etc_analysis',
     featured: false,
-    titleEn: 'Architecture of Egypt’s Unified Tax Procedures Law No. 206 of 2020',
+    titleEn: 'Structure of Egypt’s Unified Tax Procedures Law No. 206 of 2020',
     titleAr: 'هيكل قانون الإجراءات الضريبية الموحد رقم 206 لسنة 2020 وتعديلاته',
     excerptEn:
       'How Law No. 206 of 2020 unified registration, filing, transfer pricing documentation, e-invoicing, audits, and penalties across Egyptian tax statutes.',
     excerptAr:
       'كيف وحّد القانون رقم 206 لسنة 2020 قواعد التسجيل والإقرارات وتوثيق تسعير المعاملات والفوترة الإلكترونية والفحص والغرامات في مصر.',
     bodyEn:
-      'Enacted in October 2020, Law No. 206 of 2020 (Unified Tax Procedures Law) consolidated procedural rules previously scattered across Egypt’s Income Tax, Value Added Tax, Stamp Duty, and State Development Duty laws.\n\nIt governs taxpayer registration numbers, electronic tax filings, digital record-keeping, e-Invoice and e-Receipt mandates (Articles 35–37), transfer pricing three-tier documentation and penalties (Articles 12–13), tax assessment notices, objection timelines, and administrative fines.\n\nSubsequent amendments—including Law No. 211 of 2020, Law No. 7 of 2025, and Law No. 150 of 2026—have refined penalty frameworks, digital procedures, and temporary tax card rules without altering the unified statutory architecture.',
+      'Enacted in October 2020, Law No. 206 of 2020 (Unified Tax Procedures Law) consolidated procedural rules previously scattered across Egypt’s Income Tax, Value Added Tax, Stamp Duty, and State Development Duty laws.\n\nIt governs taxpayer registration numbers, electronic tax filings, digital record-keeping, e-Invoice and e-Receipt obligations (Articles 35–37), transfer pricing three-tier documentation and penalties (Articles 12–13), tax assessment notices, objection timelines, and administrative fines.\n\nSubsequent amendments—including Law No. 211 of 2020, Law No. 7 of 2025, and Law No. 150 of 2026—have refined penalty frameworks, digital procedures, and temporary tax card rules without altering the unified statutory framework.',
     bodyAr:
       'وحّد قانون الإجراءات الضريبية الموحد رقم 206 لسنة 2020 (الصادر في أكتوبر 2020) القواعد الإجرائية التي كانت موزعة بين قوانين ضريبة الدخل والقيمة المضافة والدمغة ورسم تنمية الموارد.\n\nوينظم القانون رقم التسجيل الضريبي الموحد، وتقديم الإقرارات الإلكترونية، وإمساك الدفاتر الرقمية، والفاتورة والإيصال الإلكتروني (المواد 35–37)، وتوثيق تسعير المعاملات وعقوباته (المادتان 12–13)، وإخطارات الربط والطعن والغرامات.\n\nوقد استكملت تعديلات لاحقة — منها القانون 211 لسنة 2020 والقانون 7 لسنة 2025 والقانون 150 لسنة 2026 — تطوير الجوانب الرقمية والبطاقة الضريبية المؤقتة دون الإخلال بالهيكل الإجرائي الموحد.',
     implicationsEn:
@@ -925,7 +925,7 @@ export const VERIFIED_TAX_KNOWLEDGE_LIBRARY: ArticleRecord[] = [
     bodyEn:
       'Financial reporting teams must distinguish carefully between permanent differences (such as non-deductible fines or exempt income) and temporary differences (such as accounting versus tax depreciation, warranty provisions, or unrealized FX differences) when calculating current and deferred tax balances.\n\nAccurate tax accounting directly protects the credibility of audited financial statements, ensures realistic effective tax rate (ETR) reporting for management and lenders, and aligns year-end corporate tax return schedules with general ledger balances.\n\nWhen statutory changes occur—such as participation exemptions or capital gains tax revisions under Law No. 151 of 2026—entities must reassess deferred tax asset and liability balances accordingly.',
     bodyAr:
-      'يتعين على فرق التقارير المالية التمييز بدقة بين الفروق الدائمة (كالغرامات غير واجبة الخصم أو الإيرادات المعفاة) والفروق المؤقتة (كاختلاف الإهلاك المحاسبي عن الضريبي أو المخصصات أو فروق العملة غير المحققة) عند احتساب الضريبة الجارية والمؤجلة.\n\nويدعم هذا الانضباط مصداقية القوائم المالية المراجعة، ويعكس معدل الضريبة الفعلي الحقيقي للإدارة وجهات التمويل، ويضمن مطابقة الإقرار الضريبي السنوي مع أرصدة دفتر الأستاذ العام.\n\nوعند صدور تعديلات تشريعية جوهرية مثل القانون 151 لسنة 2026، يلزم إعادة تقييم أصول والتزامات الضريبة المؤجلة وفقاً للأحكام السارية.',
+      'يتعين على فرق التقارير المالية التمييز بدقة بين الفروق الدائمة (كالغرامات غير واجبة الخصم أو الإيرادات المعفاة) والفروق المؤقتة (كاختلاف الإهلاك المحاسبي عن الضريبي أو المخصصات أو فروق العملة غير المحققة) عند احتساب الضريبة الجارية والمؤجلة.\n\nويدعم هذا الانضباط مصداقية القوائم المالية المراجعة، ويعكس معدل الضريبة الساري الحقيقي للإدارة وجهات التمويل، ويضمن مطابقة الإقرار الضريبي السنوي مع أرصدة دفتر الأستاذ العام.\n\nوعند صدور تعديلات تشريعية جوهرية مثل القانون 151 لسنة 2026، يلزم إعادة تقييم أصول والتزامات الضريبة المؤجلة وفقاً للأحكام السارية.',
     implicationsEn:
       'Documenting deferred tax schedules at every interim close avoids year-end audit delays and prevents unexpected restatements of net profit.',
     implicationsAr:

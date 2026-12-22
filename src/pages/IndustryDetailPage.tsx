@@ -9,7 +9,7 @@ interface IndustryDetailPageProps {
 }
 
 export function IndustryDetailPage({ slug }: IndustryDetailPageProps) {
-  const { locale, t, navigate } = useApp();
+  const { locale, t, navigate, localizeHref } = useApp();
   const industry = getIndustryBySlug(slug);
 
   if (!industry) {
@@ -41,23 +41,23 @@ export function IndustryDetailPage({ slug }: IndustryDetailPageProps) {
   return (
     <div className="bg-white text-[#172033]">
       <SeoHead
-        title={`${name} — ${locale === 'ar' ? 'ETC' : 'ETC'}`}
+        title={`${name} — ${locale === 'ar' ? 'المصرية للاستشارات الضريبية (ETC)' : 'Egyptian Tax for Consultation (ETC)'}`}
         description={summary}
       />
 
-      <section className="bg-[#0B1F3A] text-white py-20 lg:py-24">
+      <section className="bg-[#071B34] text-white py-20 lg:py-24 border-b-2 border-[#C9A34E]/60">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
           <button
             type="button"
             onClick={() => navigate('/industries')}
-            className="inline-flex items-center gap-1.5 text-sm text-[#BFDBFE] hover:text-white mb-6 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-sm text-[#C9A34E] hover:text-white mb-6 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             <span>{t.industries.backToIndustries}</span>
           </button>
 
-          <p className="text-xs font-mono text-[#93C5FD] tabular-nums mb-2">
-            {t.industries.divisionTag} · {industry.index}
+          <p className="text-xs font-mono text-[#C9A34E] tabular-nums mb-2">
+            {t.industries.divisionTag} · <bdi dir="ltr">{industry.index}</bdi>
           </p>
           <h1 className="heading-balance text-[clamp(2rem,3.6vw,3.2rem)] font-semibold leading-tight max-w-3xl mb-4">
             {name}
@@ -69,18 +69,11 @@ export function IndustryDetailPage({ slug }: IndustryDetailPageProps) {
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => navigate('/rfp')}
-              className="inline-flex items-center gap-2 px-6 py-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors cursor-pointer"
+              onClick={() => navigate(`/contact?topic=${encodeURIComponent(industry.name.en)}`)}
+              className="inline-flex items-center gap-2 px-7 py-3 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-sm font-semibold transition-colors cursor-pointer"
             >
-              <span>{t.servicesPage.requestProposal}</span>
+              <span>{t.nav.contact}</span>
               <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/contact?topic=${encodeURIComponent(name)}`)}
-              className="inline-flex items-center px-6 py-3 border border-white/40 hover:bg-white/10 text-white text-sm font-medium transition-colors cursor-pointer"
-            >
-              {t.servicesPage.contactAdvisor}
             </button>
           </div>
         </div>
@@ -107,7 +100,7 @@ export function IndustryDetailPage({ slug }: IndustryDetailPageProps) {
                     className="flex items-baseline gap-4 text-[15px] text-slate-700 leading-relaxed"
                   >
                     <span className="text-xs font-mono text-[#174A8B] tabular-nums shrink-0">
-                      {String(idx + 1).padStart(2, '0')}
+                      <bdi dir="ltr">{String(idx + 1).padStart(2, '0')}</bdi>
                     </span>
                     <span>{ch}</span>
                   </li>
@@ -139,7 +132,7 @@ export function IndustryDetailPage({ slug }: IndustryDetailPageProps) {
                 {relevantDivisions.map((div) => (
                   <a
                     key={div.id}
-                    href={`/services/${div.slug}`}
+                    href={localizeHref(`/services/${div.slug}`)}
                     onClick={(e) => {
                       e.preventDefault();
                       navigate(`/services/${div.slug}`);
@@ -148,7 +141,7 @@ export function IndustryDetailPage({ slug }: IndustryDetailPageProps) {
                   >
                     <div>
                       <p className="text-xs font-mono text-slate-500 tabular-nums mb-1.5">
-                        {div.index}
+                        <bdi dir="ltr">{div.index}</bdi>
                       </p>
                       <h3 className="text-base font-semibold text-[#0B1F3A] group-hover:text-[#174A8B] transition-colors mb-1.5">
                         {div.name[locale]}
@@ -173,21 +166,16 @@ export function IndustryDetailPage({ slug }: IndustryDetailPageProps) {
                 {t.industries.discussSector}
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed mb-6">
-                {t.home.industriesDisclaimer}
+                {locale === 'ar'
+                  ? 'شاركنا احتياجات شركتك في هذا القطاع، وسيرد عليك فريقنا خلال يوم عمل واحد.'
+                  : 'Share your sector-specific priorities and our team will respond within one business day.'}
               </p>
               <button
                 type="button"
-                onClick={() => navigate('/rfp')}
-                className="w-full py-3 bg-[#0B1F3A] text-white text-sm font-semibold hover:bg-[#174A8B] transition-colors mb-3 cursor-pointer"
+                onClick={() => navigate(`/contact?topic=${encodeURIComponent(industry.name.en)}`)}
+                className="w-full py-3 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-sm font-semibold transition-colors cursor-pointer"
               >
-                {t.servicesPage.requestProposal}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate(`/contact?topic=${encodeURIComponent(name)}`)}
-                className="w-full py-3 border border-slate-300 bg-white text-[#0B1F3A] text-sm font-medium hover:border-[#0B1F3A] transition-colors cursor-pointer"
-              >
-                {t.servicesPage.contactAdvisor}
+                {t.nav.contact}
               </button>
             </div>
           </aside>

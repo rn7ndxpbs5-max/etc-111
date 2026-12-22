@@ -14,12 +14,9 @@ import { IndustryDetailPage } from './pages/IndustryDetailPage';
 import { InsightsPage } from './pages/InsightsPage';
 import { ArticleDetailPage } from './pages/ArticleDetailPage';
 import { CareersPage } from './pages/CareersPage';
-import { RfpPage } from './pages/RfpPage';
 import { ContactPage } from './pages/ContactPage';
 import { LegalPage } from './pages/LegalPage';
-import { AdminPage } from './pages/AdminPage';
-import { AdminLoginModal } from './components/AdminLoginModal';
-import { AdminFloatingBar } from './components/AdminFloatingBar';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 const LEGACY_DIVISION_REDIRECTS: Record<string, string> = {
   'social-insurance-workforce': 'social-insurance',
@@ -27,8 +24,8 @@ const LEGACY_DIVISION_REDIRECTS: Record<string, string> = {
 };
 
 function AppRouter() {
-  const { path } = useApp();
-  const clean = path.replace(/\/+$/, '') || '/';
+  const { routePath } = useApp();
+  const clean = routePath.replace(/\/+$/, '') || '/';
   const parts = clean.split('/').filter(Boolean);
 
   if (clean === '/') return <HomePage />;
@@ -51,13 +48,13 @@ function AppRouter() {
     return <ArticleDetailPage slug={parts[1]} />;
   }
   if (clean === '/careers') return <CareersPage />;
-  if (clean === '/rfp') return <RfpPage />;
-  if (clean === '/contact') return <ContactPage />;
+  // Route legacy /rfp links seamlessly to the unified Contact Us experience
+  if (clean === '/rfp' || clean === '/contact') return <ContactPage />;
   if (clean === '/privacy') return <LegalPage mode="privacy" />;
   if (clean === '/terms') return <LegalPage mode="terms" />;
-  if (clean === '/admin') return <AdminPage />;
 
-  return <HomePage />;
+  // Unknown paths and disabled public /admin route render a neutral 404 page
+  return <NotFoundPage />;
 }
 
 export default function App() {
@@ -72,8 +69,6 @@ export default function App() {
           <Footer />
           <FloatingContactWidget />
           <SearchModal />
-          <AdminFloatingBar />
-          <AdminLoginModal />
         </div>
       </AppProvider>
     </ErrorBoundary>

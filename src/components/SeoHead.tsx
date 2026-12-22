@@ -8,11 +8,13 @@ interface SeoHeadProps {
   jsonLd?: Record<string, unknown> | null;
 }
 
+const CANONICAL_PRODUCTION_ORIGIN = 'https://etc-et.com';
+
 export function SeoHead({ title, description, ogType = 'website', jsonLd = null }: SeoHeadProps) {
-  const { locale, path } = useApp();
+  const { locale, routePath } = useApp();
 
   useEffect(() => {
-    const brand = 'ETC';
+    const brand = locale === 'ar' ? 'المصرية للاستشارات الضريبية (ETC)' : 'Egyptian Tax for Consultation (ETC)';
     const fullTitle = /\bETC\b/.test(title) ? title : `${title} | ${brand}`;
     document.title = fullTitle;
 
@@ -32,23 +34,30 @@ export function SeoHead({ title, description, ogType = 'website', jsonLd = null 
       el.setAttribute(attr, value);
     };
 
-    setMeta('meta[name="description"]', 'content', description);
-    setMeta('meta[property="og:title"]', 'content', fullTitle);
-    setMeta('meta[property="og:description"]', 'content', description);
-    setMeta('meta[property="og:type"]', 'content', ogType);
-    setMeta('meta[name="twitter:title"]', 'content', fullTitle);
-    setMeta('meta[name="twitter:description"]', 'content', description);
-    setMeta('meta[property="og:locale"]', 'content', locale === 'ar' ? 'ar_EG' : 'en_US');
-    setMeta('meta[property="og:locale:alternate"]', 'content', locale === 'ar' ? 'en_US' : 'ar_EG');
-
     const configuredSiteUrl = (import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined)?.trim();
     const canonicalOrigin =
       configuredSiteUrl && /^https?:\/\//i.test(configuredSiteUrl)
         ? configuredSiteUrl.replace(/\/+$/, '')
-        : window.location.origin;
-    const canonicalUrl = `${canonicalOrigin}${path}`;
+        : CANONICAL_PRODUCTION_ORIGIN;
 
+    const cleanSuffix = routePath === '/' ? '' : routePath;
+    const enUrl = `${canonicalOrigin}/en${cleanSuffix}`;
+    const arUrl = `${canonicalOrigin}/ar${cleanSuffix}`;
+    const canonicalUrl = locale === 'ar' ? arUrl : enUrl;
+    const ogImageUrl = `${canonicalOrigin}/og-image.jpg`;
+
+    setMeta('meta[name="description"]', 'content', description);
+    setMeta('meta[property="og:title"]', 'content', fullTitle);
+    setMeta('meta[property="og:description"]', 'content', description);
+    setMeta('meta[property="og:type"]', 'content', ogType);
+    setMeta('meta[property="og:site_name"]', 'content', brand);
     setMeta('meta[property="og:url"]', 'content', canonicalUrl);
+    setMeta('meta[property="og:locale"]', 'content', locale === 'ar' ? 'ar_EG' : 'en_US');
+    setMeta('meta[property="og:locale:alternate"]', 'content', locale === 'ar' ? 'en_US' : 'ar_EG');
+    setMeta('meta[property="og:image"]', 'content', ogImageUrl);
+    setMeta('meta[name="twitter:title"]', 'content', fullTitle);
+    setMeta('meta[name="twitter:description"]', 'content', description);
+    setMeta('meta[name="twitter:image"]', 'content', ogImageUrl);
 
     let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (!canonical) {
@@ -58,11 +67,10 @@ export function SeoHead({ title, description, ogType = 'website', jsonLd = null 
     }
     canonical.href = canonicalUrl;
 
-    // Bilingual hreflang alternate tags
     const hreflangs = [
-      { lang: 'en', href: canonicalUrl },
-      { lang: 'ar', href: canonicalUrl },
-      { lang: 'x-default', href: canonicalUrl },
+      { lang: 'en', href: enUrl },
+      { lang: 'ar', href: arUrl },
+      { lang: 'x-default', href: enUrl },
     ];
     for (const item of hreflangs) {
       let link = document.querySelector(
@@ -77,7 +85,6 @@ export function SeoHead({ title, description, ogType = 'website', jsonLd = null 
       link.href = item.href;
     }
 
-    // Optional structured data (JSON-LD) for Articles
     const scriptId = 'etc-dynamic-jsonld';
     const existingScript = document.getElementById(scriptId);
     if (jsonLd) {
@@ -89,8 +96,7 @@ export function SeoHead({ title, description, ogType = 'website', jsonLd = null 
     } else if (existingScript) {
       existingScript.remove();
     }
-  }, [title, description, ogType, jsonLd, locale, path]);
+  }, [title, description, ogType, jsonLd, locale, routePath]);
 
   return null;
 }
-

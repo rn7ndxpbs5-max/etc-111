@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getDivisionBySlug } from '../data/serviceCatalog';
 import { filterServices } from '../utils/catalogHelpers';
+import { getDivisionIcon } from '../utils/divisionIcons';
 import { SafeImage } from '../components/SafeImage';
 import { ServiceCard } from '../components/ServiceCard';
 import { SeoHead } from '../components/SeoHead';
@@ -39,11 +40,13 @@ export function DivisionPage({ slug }: DivisionPageProps) {
   if (!division) {
     return (
       <div className="max-w-3xl mx-auto px-6 py-24 text-center">
-        <h1 className="text-2xl font-semibold text-[#0B1F3A] mb-4">Division Not Found</h1>
+        <h1 className="text-2xl font-semibold text-[#071B34] mb-4">
+          {locale === 'ar' ? 'القسم غير موجود' : 'Division Not Found'}
+        </h1>
         <button
           type="button"
           onClick={() => navigate('/services')}
-          className="px-6 py-2.5 bg-[#0B1F3A] text-white text-sm font-medium cursor-pointer"
+          className="px-6 py-2.5 bg-[#071B34] text-white text-sm font-medium cursor-pointer"
         >
           {t.megaMenu.viewAll}
         </button>
@@ -51,23 +54,27 @@ export function DivisionPage({ slug }: DivisionPageProps) {
     );
   }
 
+  const DivIcon = getDivisionIcon(division.id);
   const activeSubObj = division.subcategories?.find((s) => s.id === activeSub);
+  const showLicensingNote =
+    division.disclaimer &&
+    (division.id === 'audit-assurance' || division.id === 'corporate-legal');
 
   return (
     <div className="bg-white text-[#172033]">
       <SeoHead title={division.name[locale]} description={division.description[locale]} />
 
-      <section className="relative bg-[#0B1F3A] text-white overflow-hidden">
+      <section className="relative bg-[#071B34] text-white overflow-hidden">
         {division.imageUrl && (
           <div className="absolute inset-0">
             <SafeImage
               src={division.imageUrl}
               alt={division.name[locale]}
               priority
-              className="w-full h-full object-cover opacity-35"
+              className="w-full h-full object-cover opacity-25"
             />
             <div
-              className="absolute inset-0 bg-gradient-to-r from-[#0B1F3A] via-[#0B1F3A]/90 to-[#0B1F3A]/60 rtl:bg-gradient-to-l"
+              className="absolute inset-0 bg-gradient-to-r from-[#071B34] via-[#071B34]/92 to-[#071B34]/70 rtl:bg-gradient-to-l"
               aria-hidden="true"
             />
           </div>
@@ -76,17 +83,21 @@ export function DivisionPage({ slug }: DivisionPageProps) {
           <button
             type="button"
             onClick={() => navigate('/services')}
-            className="inline-flex items-center gap-1.5 text-sm text-[#BFDBFE] hover:text-white mb-6 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-sm text-[#C9A34E] hover:text-white mb-6 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             <span>{t.megaMenu.viewAll}</span>
           </button>
-          <p className="text-xs font-mono text-[#93C5FD] tabular-nums mb-2">
-            {division.index} ·{' '}
-            {division.sourceType === 'documented'
-              ? t.megaMenu.documentedTag
-              : t.megaMenu.proposedTag}
-          </p>
+
+          <div className="flex items-center gap-3.5 mb-5">
+            <div className="w-12 h-12 bg-[#102B50] border border-[#C9A34E]/60 text-[#C9A34E] flex items-center justify-center shrink-0">
+              <DivIcon className="w-6 h-6" strokeWidth={1.65} aria-hidden="true" />
+            </div>
+            <p className="text-xs font-mono text-[#C9A34E] tabular-nums tracking-wider">
+              <bdi dir="ltr">{division.index}</bdi>
+            </p>
+          </div>
+
           <h1 className="heading-balance text-[clamp(2rem,3.6vw,3.2rem)] font-semibold leading-tight max-w-3xl mb-4">
             {division.name[locale]}
           </h1>
@@ -95,44 +106,31 @@ export function DivisionPage({ slug }: DivisionPageProps) {
           </p>
           {division.frameworks && division.frameworks.length > 0 && (
             <p className="text-xs text-slate-300 mt-5">
-              {t.servicesPage.frameworksLabel}: {division.frameworks.join(' · ')}
+              {t.servicesPage.frameworksLabel}:{' '}
+              <bdi dir="ltr">{division.frameworks.join(' · ')}</bdi>
             </p>
           )}
           <div className="mt-8 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => {
-                const targetService = list[0]?.id;
-                navigate(
-                  targetService
-                    ? `/rfp?service=${encodeURIComponent(targetService)}&division=${encodeURIComponent(division.id)}`
-                    : `/rfp?division=${encodeURIComponent(division.id)}`
-                );
-              }}
-              className="inline-flex items-center gap-2 px-6 py-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors cursor-pointer"
+              onClick={() => navigate(`/contact?division=${encodeURIComponent(division.id)}`)}
+              className="inline-flex items-center gap-2 px-7 py-3 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-sm font-semibold transition-colors cursor-pointer"
             >
-              <span>{t.servicesPage.requestProposal}</span>
+              <span>{t.nav.contact}</span>
               <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/contact?topic=${encodeURIComponent(division.name[locale])}`)}
-              className="inline-flex items-center px-6 py-3 border border-white/40 hover:bg-white/10 text-white text-sm font-medium transition-colors cursor-pointer"
-            >
-              {t.servicesPage.contactAdvisor}
             </button>
           </div>
         </div>
+        <div className="h-[2px] bg-gradient-to-r from-[#071B34] via-[#C9A34E] to-[#071B34]" />
       </section>
 
       <section className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-14">
-        {division.disclaimer && (
-          <div className="mb-10 bg-[#F5F7FA] border border-slate-200 p-5 text-sm text-slate-700 leading-relaxed">
+        {showLicensingNote && division.disclaimer && (
+          <div className="mb-10 bg-[#F8FAFC] border border-slate-200 p-5 text-sm text-slate-700 leading-relaxed">
             {division.disclaimer[locale]}
           </div>
         )}
 
-        {/* Subcategory overview cards & tabs when division defines subcategories */}
         {division.subcategories && division.subcategories.length > 0 && (
           <div className="mb-10 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -148,17 +146,19 @@ export function DivisionPage({ slug }: DivisionPageProps) {
                     onClick={() => setActiveSub(isSelected ? 'all' : sub.id)}
                     className={`text-start p-6 border transition-colors cursor-pointer ${
                       isSelected
-                        ? 'border-[#174A8B] bg-[#EAF3FF]/60'
-                        : 'border-slate-200 bg-[#F5F7FA] hover:border-[#174A8B]'
+                        ? 'border-[#071B34] bg-[#EEF4FB]/70'
+                        : 'border-slate-200 bg-[#F8FAFC] hover:border-[#C9A34E]'
                     }`}
                   >
-                    <p className="text-xs font-mono text-[#174A8B] tabular-nums mb-1.5">
-                      {subCount} {t.servicesPage.serviceCount}
+                    <p className="text-xs font-mono text-[#102B50] tabular-nums mb-1.5">
+                      <bdi dir="ltr">{subCount}</bdi> {t.servicesPage.serviceCount}
                     </p>
-                    <h2 className="text-lg font-semibold text-[#0B1F3A] mb-1.5">
+                    <h2 className="text-lg font-semibold text-[#071B34] mb-1.5">
                       {sub.name[locale]}
                     </h2>
-                    <p className="text-sm text-slate-600 leading-relaxed">{sub.description[locale]}</p>
+                    <p className="text-sm text-slate-600 leading-relaxed">
+                      {sub.description[locale]}
+                    </p>
                   </button>
                 );
               })}
@@ -172,8 +172,8 @@ export function DivisionPage({ slug }: DivisionPageProps) {
                 onClick={() => setActiveSub('all')}
                 className={`px-4 py-2 text-xs sm:text-sm font-medium border transition-colors cursor-pointer ${
                   activeSub === 'all'
-                    ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
-                    : 'bg-white text-[#0B1F3A] border-slate-300 hover:border-[#0B1F3A]'
+                    ? 'bg-[#071B34] text-white border-[#071B34]'
+                    : 'bg-white text-[#071B34] border-slate-300 hover:border-[#071B34]'
                 }`}
               >
                 {t.servicesPage.allDivisions}
@@ -187,8 +187,8 @@ export function DivisionPage({ slug }: DivisionPageProps) {
                   onClick={() => setActiveSub(sub.id)}
                   className={`px-4 py-2 text-xs sm:text-sm font-medium border transition-colors cursor-pointer ${
                     activeSub === sub.id
-                      ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
-                      : 'bg-white text-[#0B1F3A] border-slate-300 hover:border-[#0B1F3A]'
+                      ? 'bg-[#071B34] text-white border-[#071B34]'
+                      : 'bg-white text-[#071B34] border-slate-300 hover:border-[#071B34]'
                   }`}
                 >
                   {sub.name[locale]}
@@ -200,7 +200,7 @@ export function DivisionPage({ slug }: DivisionPageProps) {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-slate-200 mb-10">
           <p className="text-sm text-slate-600 tabular-nums">
-            {list.length} {t.servicesPage.serviceCount}
+            <bdi dir="ltr">{list.length}</bdi> {t.servicesPage.serviceCount}
             {activeSubObj ? ` · ${activeSubObj.name[locale]}` : ''}
           </p>
           <div className="relative w-full sm:max-w-sm">
@@ -211,13 +211,13 @@ export function DivisionPage({ slug }: DivisionPageProps) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.servicesPage.searchPlaceholder}
               aria-label={t.servicesPage.searchPlaceholder}
-              className="w-full ps-10 pe-4 py-2.5 border border-slate-300 text-sm text-[#172033] focus:outline-none focus:border-[#174A8B]"
+              className="w-full ps-10 pe-4 py-2.5 border border-slate-300 text-sm text-[#172033] focus:outline-none focus:border-[#071B34]"
             />
           </div>
         </div>
 
         {list.length === 0 ? (
-          <p className="text-sm text-slate-500 py-12 text-center border border-slate-200 bg-[#F5F7FA]">
+          <p className="text-sm text-slate-500 py-12 text-center border border-slate-200 bg-[#F8FAFC]">
             {t.servicesPage.noMatches}
           </p>
         ) : (
@@ -229,15 +229,14 @@ export function DivisionPage({ slug }: DivisionPageProps) {
         )}
       </section>
 
-      {/* FAQs when provided for a division */}
       {division.faqs && division.faqs.length > 0 && (
-        <section className="bg-[#F5F7FA] border-t border-slate-200 py-16">
+        <section className="bg-[#F8FAFC] border-t border-slate-200 py-16">
           <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10">
             <div className="lg:col-span-4">
-              <p className="text-sm font-medium text-[#174A8B] mb-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#C9A34E] mb-2">
                 {locale === 'ar' ? 'الأسئلة الشائعة' : 'Frequently Asked Questions'}
               </p>
-              <h2 className="text-2xl sm:text-3xl font-semibold text-[#0B1F3A] leading-tight">
+              <h2 className="text-2xl sm:text-3xl font-semibold text-[#071B34] leading-tight">
                 {locale === 'ar'
                   ? 'إيضاحات تنظيمية وإجرائية'
                   : 'Procedural & regulatory clarifications'}
@@ -253,11 +252,11 @@ export function DivisionPage({ slug }: DivisionPageProps) {
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
-                      className="w-full px-6 py-5 flex items-center justify-between gap-4 text-start font-semibold text-[#0B1F3A] hover:bg-[#F5F7FA] transition-colors cursor-pointer"
+                      className="w-full px-6 py-5 flex items-center justify-between gap-4 text-start font-semibold text-[#071B34] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
                     >
                       <span className="text-sm sm:text-base">{faq.question[locale]}</span>
                       <ChevronDown
-                        className={`w-4 h-4 shrink-0 text-[#174A8B] transition-transform ${
+                        className={`w-4 h-4 shrink-0 text-[#C9A34E] transition-transform ${
                           isOpen ? 'rotate-180' : ''
                         }`}
                       />
@@ -275,44 +274,28 @@ export function DivisionPage({ slug }: DivisionPageProps) {
         </section>
       )}
 
-      {/* Bottom Proposal CTA */}
-      <section className="bg-[#0B1F3A] text-white py-16">
+      <section className="bg-[#071B34] text-white py-16 border-t border-[#C9A34E]/40">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="max-w-2xl">
             <h2 className="text-2xl sm:text-3xl font-semibold mb-2">
               {locale === 'ar'
-                ? `هل تحتاج دعماً في ${division.name.ar}؟`
+                ? `هل تحتاج إلى دعم في ${division.name.ar}؟`
                 : `Need support with ${division.name.en}?`}
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed">
               {locale === 'ar'
-                ? 'قدم طلب عرض فني ومالي منظم ليتم حفظه بأمان وإخطار فريق المصرية للاستشارات – ETC.'
-                : 'Submit a structured Request for Proposal saved securely and routed to the ETC team.'}
+                ? 'شاركنا نطاق عملك بسرية تامة وسيرد عليك فريقنا خلال يوم عمل واحد.'
+                : 'Share your scope in confidence and our team will respond within one business day.'}
             </p>
           </div>
-          <div className="flex flex-wrap gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const targetService = list[0]?.id;
-                navigate(
-                  targetService
-                    ? `/rfp?service=${encodeURIComponent(targetService)}&division=${encodeURIComponent(division.id)}`
-                    : `/rfp?division=${encodeURIComponent(division.id)}`
-                );
-              }}
-              className="px-6 py-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors cursor-pointer"
-            >
-              {t.servicesPage.requestProposal}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/contact?topic=${encodeURIComponent(division.name[locale])}`)}
-              className="px-6 py-3 border border-white/40 hover:bg-white/10 text-white text-sm font-medium transition-colors cursor-pointer"
-            >
-              {t.servicesPage.contactAdvisor}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate(`/contact?division=${encodeURIComponent(division.id)}`)}
+            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>{t.nav.contact}</span>
+            <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+          </button>
         </div>
       </section>
     </div>

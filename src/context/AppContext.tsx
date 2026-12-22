@@ -3,7 +3,7 @@ import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { DEFAULT_SITE_SETTINGS } from '../data/companyProfile';
 import { INITIAL_SERVICES } from '../data/serviceCatalog';
 import { getUiCopy } from '../data/i18n';
-import { auth, testFirestoreConnection } from '../firebase/config';
+import { auth, STANDALONE_MODE, testFirestoreConnection } from '../firebase/config';
 import {
   fetchPublishedArticles,
   fetchPublishedServiceOverrides,
@@ -39,6 +39,8 @@ interface AppContextValue {
   setLocale: (loc: Locale) => void;
   toggleLocale: () => void;
   path: string;
+  routePath: string;
+  localizeHref: (to: string, targetLocale?: Locale) => string;
   searchParams: URLSearchParams;
   navigate: (to: string, opts?: { replace?: boolean }) => void;
   searchOpen: boolean;
@@ -77,14 +79,38 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-const LOCALE_STORAGE_KEY = 'etc_locale';
+const LEGACY_LOCALE_STORAGE_KEY = 'etc_locale';
+
+function extractLocaleFromPath(pathname: string): { locale: Locale | null; stripped: string } {
+  if (pathname === '/ar' || pathname.startsWith('/ar/')) {
+    return { locale: 'ar', stripped: pathname.slice(3) || '/' };
+  }
+  if (pathname === '/en' || pathname.startsWith('/en/')) {
+    return { locale: 'en', stripped: pathname.slice(3) || '/' };
+  }
+  return { locale: null, stripped: pathname || '/' };
+}
+
+function buildLocalizedPath(to: string, loc: Locale): string {
+  const safeTo = to.startsWith('/') ? to : `/${to}`;
+  const [pathnameAndSearch, hash] = safeTo.split('#');
+  const [rawPathname, rawSearch] = pathnameAndSearch.split('?');
+  const searchPart = rawSearch ? `?${rawSearch}` : '';
+  const hashPart = hash ? `#${hash}` : '';
+  const { stripped } = extractLocaleFromPath(rawPathname || '/');
+  const clean = stripped === '/' ? '' : stripped.replace(/\/+$/, '');
+  if (clean === '/admin' || clean.startsWith('/admin/')) {
+    return `${clean}${searchPart}${hashPart}`;
+  }
+  return `/${loc}${clean}${searchPart}${hashPart}`;
+}
 
 function getInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'en';
-  const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-  if (stored === 'en' || stored === 'ar') return stored;
-  const navLang = navigator.language?.toLowerCase() || '';
-  return navLang.startsWith('ar') ? 'ar' : 'en';
+  const fromPath = extractLocaleFromPath(window.location.pathname).locale;
+  // Honor explicit /ar URL for direct links & SEO; every new unprefixed visit always starts in English.
+  // Never read navigator.language, location, cookies, or localStorage.
+  return fromPath === 'ar' ? 'ar' : 'en';
 }
 
 function mergeArticlesBySlug(primary: ArticleRecord[], secondary: ArticleRecord[]): ArticleRecord[] {
@@ -135,11 +161,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = dir;
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    // Remove any legacy persisted language choice so future sessions always reset to English
+    try {
+      window.localStorage.removeItem(LEGACY_LOCALE_STORAGE_KEY);
+    } catch {
+      // Ignore storage access restrictions
+    }
   }, [locale, dir]);
 
   useEffect(() => {
     const onPopState = () => {
+      const { locale: pathLoc } = extractLocaleFromPath(window.location.pathname);
+      if (pathLoc) setLocaleState(pathLoc);
       setLocationState({
         pathname: window.location.pathname,
         search: window.location.search,
@@ -161,13 +194,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         fsContent,
         apiContentRes,
       ] = await Promise.allSettled([
-        fetchSiteSettings(),
+        STANDALONE_MODE ? Promise.resolve(null) : fetchSiteSettings(),
         fetch('/api/public/site-settings').then((r) => (r.ok ? r.json() : null)),
-        fetchPublishedServiceOverrides(),
+        STANDALONE_MODE ? Promise.resolve([]) : fetchPublishedServiceOverrides(),
         fetch('/api/public/services').then((r) => (r.ok ? r.json() : null)),
-        fetchPublishedArticles(),
+        STANDALONE_MODE ? Promise.resolve([]) : fetchPublishedArticles(),
         fetch('/api/public/articles').then((r) => (r.ok ? r.json() : null)),
-        fetchPublishedSiteContentBlocks(),
+        STANDALONE_MODE ? Promise.resolve({}) : fetchPublishedSiteContentBlocks(),
         fetch('/api/public/site-content').then((r) => (r.ok ? r.json() : null)),
       ]);
 
@@ -291,6 +324,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (STANDALONE_MODE) {
+      setUser(null);
+      setStaffRole(null);
+      setFirebaseAuthReady(true);
+      return;
+    }
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       // Strict owner-only mode: client Firebase/Google auth never grants admin access
       setUser(nextUser);
@@ -310,27 +349,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [ownerSession, activeAdminRole, refreshAdminCmsContent]);
 
+  const routePath = useMemo(
+    () => extractLocaleFromPath(locationState.pathname).stripped,
+    [locationState.pathname]
+  );
+
+  const localizeHref = useCallback(
+    (to: string, targetLocale?: Locale) => buildLocalizedPath(to, targetLocale ?? locale),
+    [locale]
+  );
+
   const setLocale = useCallback((loc: Locale) => {
     setLocaleState(loc);
+    if (typeof window === 'undefined') return;
+    const current = window.location.pathname + window.location.search;
+    const next = buildLocalizedPath(current, loc);
+    if (next !== current) {
+      window.history.replaceState({}, '', next);
+      const url = new URL(next, window.location.origin);
+      setLocationState({ pathname: url.pathname, search: url.search });
+    }
   }, []);
 
   const toggleLocale = useCallback(() => {
-    setLocaleState((prev) => (prev === 'en' ? 'ar' : 'en'));
+    setLocaleState((prev) => {
+      const nextLoc: Locale = prev === 'en' ? 'ar' : 'en';
+      if (typeof window !== 'undefined') {
+        const current = window.location.pathname + window.location.search;
+        const next = buildLocalizedPath(current, nextLoc);
+        if (next !== current) {
+          window.history.replaceState({}, '', next);
+          const url = new URL(next, window.location.origin);
+          setLocationState({ pathname: url.pathname, search: url.search });
+        }
+      }
+      return nextLoc;
+    });
   }, []);
 
-  const navigate = useCallback((to: string, opts?: { replace?: boolean }) => {
-    if (typeof window === 'undefined') return;
-    const url = new URL(to, window.location.origin);
-    const next = `${url.pathname}${url.search}`;
-    if (opts?.replace) {
-      window.history.replaceState({}, '', next);
-    } else {
-      window.history.pushState({}, '', next);
-    }
-    setLocationState({ pathname: url.pathname, search: url.search });
-    setSearchOpen(false);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  const navigate = useCallback(
+    (to: string, opts?: { replace?: boolean }) => {
+      if (typeof window === 'undefined') return;
+      const url = new URL(to, window.location.origin);
+      const extracted = extractLocaleFromPath(url.pathname);
+      const nextLoc = extracted.locale ?? locale;
+      if (extracted.locale && extracted.locale !== locale) {
+        setLocaleState(extracted.locale);
+      }
+      const next = buildLocalizedPath(`${url.pathname}${url.search}`, nextLoc);
+      if (opts?.replace) {
+        window.history.replaceState({}, '', next);
+      } else {
+        window.history.pushState({}, '', next);
+      }
+      const resolved = new URL(next, window.location.origin);
+      setLocationState({ pathname: resolved.pathname, search: resolved.search });
+      setSearchOpen(false);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [locale]
+  );
 
   const refreshPublishedServices = useCallback(async () => {
     await refreshPublicContent();
@@ -419,6 +497,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setLocale,
       toggleLocale,
       path: locationState.pathname,
+      routePath,
+      localizeHref,
       searchParams,
       navigate,
       searchOpen,
@@ -458,6 +538,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setLocale,
       toggleLocale,
       locationState.pathname,
+      routePath,
+      localizeHref,
       searchParams,
       navigate,
       searchOpen,

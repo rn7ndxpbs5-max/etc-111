@@ -8,7 +8,6 @@ import {
   ExternalLink,
   FileText,
   Scale,
-  ShieldCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -20,10 +19,11 @@ import {
 } from '../utils/articleHelpers';
 import { formatLocalizedDate } from '../utils/catalogHelpers';
 import { isSafeHttpUrl } from '../utils/validation';
+import { SafeImage } from '../components/SafeImage';
 import { SeoHead } from '../components/SeoHead';
 
 export function ArticleDetailPage({ slug }: { slug: string }) {
-  const { locale, navigate, publishedArticles, services } = useApp();
+  const { locale, t, navigate, localizeHref, publishedArticles, services } = useApp();
   const isAr = locale === 'ar';
 
   const article = useMemo(
@@ -54,10 +54,8 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
   const relatedServices = useMemo(() => {
     if (!article?.relatedServices?.length) return [];
     return services
-      .filter(
-        (s) =>
-          s.status === 'published' &&
-          article.relatedServices!.some((ref) => ref === s.id || ref === s.slug || ref === s.divisionId)
+      .filter((s) =>
+        article.relatedServices!.some((ref) => ref === s.id || ref === s.slug || ref === s.divisionId)
       )
       .slice(0, 4);
   }, [article, services]);
@@ -66,7 +64,7 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
     return (
       <div className="bg-white text-[#172033] py-24">
         <SeoHead
-          title={isAr ? 'المقال غير متاح | ETC' : 'Publication Unavailable | ETC'}
+          title={isAr ? 'المقال غير متاح | المصرية للاستشارات الضريبية (ETC)' : 'Publication Unavailable | Egyptian Tax for Consultation (ETC)'}
           description={isAr ? 'المقال المطلوب غير منشور حاليًا.' : 'The requested publication is not currently published.'}
         />
         <div className="max-w-xl mx-auto px-4 text-center">
@@ -76,7 +74,7 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
           <p className="text-sm text-slate-600 mb-6 leading-relaxed">
             {isAr
               ? 'قد يكون هذا المقال قيد المراجعة المهنية أو تم تحديث رابطه.'
-              : 'This publication may still be undergoing professional review or its link may have changed.'}
+              : 'This publication may still be under editorial review or its link may have changed.'}
           </p>
           <button
             type="button"
@@ -108,16 +106,16 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
     inLanguage: locale,
     author: {
       '@type': 'Organization',
-      name: article.authorName || 'ETC — Egyptian For Consultations',
+      name: article.authorName || 'Egyptian Tax for Consultation (ETC)',
     },
     publisher: {
       '@type': 'Organization',
-      name: 'ETC',
-      url: 'https://etc-et.com',
+      name: 'Egyptian Tax for Consultation (ETC)',
+      url: 'https://www.etc-et.com',
     },
     ...(article.publishedAt ? { datePublished: article.publishedAt } : {}),
     dateModified: article.updatedAt,
-    mainEntityOfPage: `https://etc-et.com/insights/${article.slug}`,
+    mainEntityOfPage: `https://www.etc-et.com/${locale}/insights/${article.slug}`,
   };
 
   return (
@@ -168,18 +166,12 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
             {article.effectiveDate && (
               <span className="inline-flex items-center gap-1.5 tabular-nums">
                 <Scale className="w-3.5 h-3.5 text-[#D8B4FE]" />
-                {isAr ? 'تاريخ السريان:' : 'Effective:'} {article.effectiveDate}
-              </span>
-            )}
-            {article.lastVerifiedAt && (
-              <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                {isAr ? 'آخر تحقق:' : 'Last Verified:'} {formatLocalizedDate(article.lastVerifiedAt, locale)}
+                {isAr ? 'تاريخ السريان:' : 'Effective:'} <bdi dir="ltr">{article.effectiveDate}</bdi>
               </span>
             )}
             <span className="inline-flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[#93C5FD]" />
-              {readMin} {isAr ? 'دقائق قراءة' : 'min read'}
+              <bdi dir="ltr">{readMin}</bdi> {isAr ? 'دقائق قراءة' : 'min read'}
             </span>
           </div>
         </div>
@@ -187,7 +179,23 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
 
       <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 py-14 grid grid-cols-1 lg:grid-cols-12 gap-12">
         <article className="lg:col-span-8 space-y-10">
-          {/* Detailed Explanation */}
+          {article.imageUrl && isSafeHttpUrl(article.imageUrl) && (
+            <div className="relative aspect-[16/9] img-cinematic-frame border border-slate-200 bg-[#071B34]">
+              <SafeImage
+                src={article.imageUrl}
+                alt={title}
+                className="w-full h-full object-cover"
+              />
+              <div
+                className="absolute inset-0 bg-gradient-to-t from-[#071B34]/65 via-[#071B34]/15 to-transparent pointer-events-none"
+                aria-hidden="true"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-[2px] bg-[#C9A34E]"
+              />
+            </div>
+          )}
           <div className="space-y-4">
             <h2 className="text-xl font-semibold text-[#0B1F3A] border-b border-slate-200 pb-2">
               {isAr ? 'الشرح التفصيلي' : 'Detailed Analysis'}
@@ -197,7 +205,6 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
             </div>
           </div>
 
-          {/* Practical Business Implications */}
           {implications && (
             <div className="bg-[#F8FAFC] border border-slate-200 p-6 sm:p-8 space-y-3">
               <h2 className="text-lg font-semibold text-[#0B1F3A]">
@@ -209,7 +216,6 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
             </div>
           )}
 
-          {/* Key Compliance Considerations */}
           {complianceNotes && (
             <div className="border-s-4 border-[#174A8B] bg-blue-50/40 p-6 space-y-3">
               <h2 className="text-lg font-semibold text-[#0B1F3A]">
@@ -221,7 +227,6 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
             </div>
           )}
 
-          {/* Exact Mandatory Disclaimer */}
           <div className="border border-slate-300 bg-slate-50 p-5 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-[#5B21B6] shrink-0 mt-0.5" />
             <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed">
@@ -230,11 +235,10 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
           </div>
         </article>
 
-        {/* Right Sidebar: Legislation, Official Sources, Advisor CTA */}
         <aside className="lg:col-span-4 space-y-6">
           {legislationRef && (
             <div className="border border-slate-200 p-5 bg-white space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[#174A8B] inline-flex items-center gap-1.5">
+              <h3 className="text-xs font-semibold text-[#174A8B] inline-flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5" />
                 <span>{isAr ? 'المرجع التشريعي' : 'Relevant Legislation'}</span>
               </h3>
@@ -243,7 +247,7 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
           )}
 
           <div className="border border-slate-200 p-5 bg-[#F8FAFC] space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[#0B1F3A]">
+            <h3 className="text-xs font-semibold text-[#0B1F3A]">
               {isAr ? 'المصادر الرسمية المرجعية' : 'Official Source References'}
             </h3>
             {article.sourceUrl && isSafeHttpUrl(article.sourceUrl) && (
@@ -259,7 +263,8 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
                   </span>
                   {article.sourcePublicationDate && (
                     <span className="text-slate-500 text-[11px]">
-                      {isAr ? 'تاريخ المصدر:' : 'Source date:'} {article.sourcePublicationDate}
+                      {isAr ? 'تاريخ المصدر:' : 'Source date:'}{' '}
+                      <bdi dir="ltr">{article.sourcePublicationDate}</bdi>
                     </span>
                   )}
                 </div>
@@ -279,7 +284,9 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
                     <div>
                       <span className="font-semibold text-[#0B1F3A] block">{src.name}</span>
                       {src.publicationDate && (
-                        <span className="text-slate-500 text-[11px]">{src.publicationDate}</span>
+                        <span className="text-slate-500 text-[11px]">
+                          <bdi dir="ltr">{src.publicationDate}</bdi>
+                        </span>
                       )}
                     </div>
                     <ExternalLink className="w-3.5 h-3.5 text-[#174A8B] shrink-0 mt-0.5" />
@@ -294,37 +301,30 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
               {isAr
-                ? 'تواصل مع فريق مستشاري ETC لمراجعة أثر هذا الموضوع على شركتك.'
-                : 'Speak with an ETC advisor to evaluate how these provisions apply to your business.'}
+                ? 'تواصل مع مستشارينا لمراجعة أثر هذا الموضوع على شركتك.'
+                : 'Speak with an advisor to evaluate how these provisions apply to your business.'}
             </p>
             <div className="flex flex-col gap-2">
               <button
                 type="button"
-                onClick={() => navigate('/rfp')}
-                className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
-              >
-                {isAr ? 'طلب عرض سعر / استشارة' : 'Request a Consultation'}
-              </button>
-              <button
-                type="button"
                 onClick={() => navigate('/contact')}
-                className="w-full py-2.5 border border-white/30 hover:bg-white/10 text-white text-xs font-medium cursor-pointer"
+                className="w-full py-2.5 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-xs font-semibold cursor-pointer"
               >
-                {isAr ? 'تواصل مع مستشار ETC' : 'Contact an ETC Advisor'}
+                {t.nav.contact}
               </button>
             </div>
           </div>
 
           {relatedServices.length > 0 && (
             <div className="border border-slate-200 p-5 space-y-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[#0B1F3A]">
+              <h3 className="text-xs font-semibold text-[#0B1F3A]">
                 {isAr ? 'خدمات ETC المرتبطة' : 'Related ETC Services'}
               </h3>
               <ul className="space-y-2">
                 {relatedServices.map((srv) => (
                   <li key={srv.id}>
                     <a
-                      href={`/services/${srv.divisionId}/${srv.slug}`}
+                      href={localizeHref(`/services/${srv.divisionId}/${srv.slug}`)}
                       onClick={(e) => {
                         e.preventDefault();
                         navigate(`/services/${srv.divisionId}/${srv.slug}`);
@@ -354,22 +354,37 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
                   rel && (
                     <a
                       key={rel.slug}
-                      href={`/insights/${rel.slug}`}
+                      href={localizeHref(`/insights/${rel.slug}`)}
                       onClick={(e) => {
                         e.preventDefault();
                         navigate(`/insights/${rel.slug}`);
                       }}
-                      className="bg-white border border-slate-200 p-5 hover:border-[#174A8B] transition-colors block"
+                      className="service-card-premium group bg-white border border-slate-200 overflow-hidden block"
                     >
-                      <p className="text-[11px] text-[#5B21B6] font-semibold mb-2">
-                        {isAr ? getCategoryMeta(rel.category).shortAr : getCategoryMeta(rel.category).shortEn}
-                      </p>
-                      <h3 className="text-sm font-semibold text-[#0B1F3A] leading-snug mb-2">
-                        {isAr ? rel.titleAr : rel.titleEn}
-                      </h3>
-                      <p className="text-xs text-slate-600 line-clamp-2">
-                        {isAr ? rel.excerptAr : rel.excerptEn}
-                      </p>
+                      {rel.imageUrl && isSafeHttpUrl(rel.imageUrl) && (
+                        <div className="relative aspect-[16/9] img-cinematic-frame bg-[#071B34]">
+                          <SafeImage
+                            src={rel.imageUrl}
+                            alt={isAr ? rel.titleAr : rel.titleEn}
+                            className="w-full h-full object-cover"
+                          />
+                          <div
+                            className="absolute inset-0 bg-gradient-to-t from-[#071B34]/65 via-transparent to-transparent pointer-events-none"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      )}
+                      <div className="p-5">
+                        <p className="text-[11px] text-[#5B21B6] font-semibold mb-2 transition-colors duration-300 group-hover:text-[#C9A34E]">
+                          {isAr ? getCategoryMeta(rel.category).shortAr : getCategoryMeta(rel.category).shortEn}
+                        </p>
+                        <h3 className="text-sm font-semibold text-[#0B1F3A] leading-snug mb-2">
+                          {isAr ? rel.titleAr : rel.titleEn}
+                        </h3>
+                        <p className="text-xs text-slate-600 line-clamp-2">
+                          {isAr ? rel.excerptAr : rel.excerptEn}
+                        </p>
+                      </div>
                     </a>
                   )
               )}

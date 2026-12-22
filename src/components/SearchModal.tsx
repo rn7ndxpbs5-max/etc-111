@@ -6,7 +6,7 @@ import { INDUSTRIES } from '../data/industries';
 import { filterServices, normalizeSearchText } from '../utils/catalogHelpers';
 
 export function SearchModal() {
-  const { searchOpen, setSearchOpen, locale, t, services, navigate } = useApp();
+  const { searchOpen, setSearchOpen, locale, t, services, navigate, localizeHref } = useApp();
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -26,6 +26,11 @@ export function SearchModal() {
     };
   }, [searchOpen, setSearchOpen]);
 
+  const divisionById = useMemo(
+    () => new Map(SERVICE_DIVISIONS.map((d) => [d.id, d])),
+    []
+  );
+
   const matchedDivisions = useMemo(() => {
     const q = normalizeSearchText(query);
     if (!q) return SERVICE_DIVISIONS.slice(0, 6);
@@ -35,7 +40,7 @@ export function SearchModal() {
   }, [query]);
 
   const matchedServices = useMemo(() => {
-    if (!query.trim()) return services.filter((s) => s.status === 'published').slice(0, 6);
+    if (!query.trim()) return services.slice(0, 6);
     return filterServices(services, { query }).slice(0, 10);
   }, [query, services]);
 
@@ -95,25 +100,31 @@ export function SearchModal() {
                 {t.search.divisionsGroup}
               </h3>
               <ul className="divide-y divide-slate-100">
-                {matchedDivisions.map((div) => (
-                  <li key={div.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/services/${div.slug}`)}
-                      className="w-full flex items-center justify-between gap-4 py-2.5 text-start hover:bg-[#F5F7FA] px-2 transition-colors cursor-pointer"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-[#0B1F3A] truncate">
-                          {div.name[locale]}
+                {matchedDivisions.map((div) => {
+                  const target = `/services/${div.slug}`;
+                  return (
+                    <li key={div.id}>
+                      <a
+                        href={localizeHref(target)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigate(target);
+                        }}
+                        className="w-full flex items-center justify-between gap-4 py-2.5 text-start hover:bg-[#F5F7FA] px-2 transition-colors"
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-[#0B1F3A] truncate">
+                            {div.name[locale]}
+                          </span>
+                          <span className="block text-xs text-slate-500 truncate mt-0.5">
+                            {div.tagline[locale]}
+                          </span>
                         </span>
-                        <span className="block text-xs text-slate-500 truncate mt-0.5">
-                          {div.tagline[locale]}
-                        </span>
-                      </span>
-                      <ArrowRight className="w-4 h-4 text-[#174A8B] shrink-0 rtl:rotate-180" />
-                    </button>
-                  </li>
-                ))}
+                        <ArrowRight className="w-4 h-4 text-[#174A8B] shrink-0 rtl:rotate-180" />
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}
@@ -124,29 +135,34 @@ export function SearchModal() {
                 {t.search.servicesGroup}
               </h3>
               <ul className="divide-y divide-slate-100">
-                {matchedServices.map((srv) => (
-                  <li key={srv.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/services/${srv.divisionId}/${srv.slug}`)}
-                      className="w-full flex items-center justify-between gap-4 py-2.5 text-start hover:bg-[#F5F7FA] px-2 transition-colors cursor-pointer"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-[#172033] truncate">
-                          {locale === 'ar' ? srv.titleAr : srv.titleEn}
+                {matchedServices.map((srv) => {
+                  const div = divisionById.get(srv.divisionId);
+                  const target = `/services/${srv.divisionId}/${srv.slug}`;
+                  return (
+                    <li key={srv.id}>
+                      <a
+                        href={localizeHref(target)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigate(target);
+                        }}
+                        className="w-full flex items-center justify-between gap-4 py-2.5 text-start hover:bg-[#F5F7FA] px-2 transition-colors"
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-[#172033] truncate">
+                            {locale === 'ar' ? srv.titleAr : srv.titleEn}
+                          </span>
+                          {div && (
+                            <span className="block text-xs text-slate-500 mt-0.5 truncate">
+                              {div.name[locale]}
+                            </span>
+                          )}
                         </span>
-                        <span className="block text-xs text-slate-500 mt-0.5">
-                          {srv.status === 'published'
-                            ? srv.sourceType === 'documented'
-                              ? t.servicesPage.documentedLabel
-                              : t.servicesPage.approvedLabel
-                            : t.servicesPage.draftLabel}
-                        </span>
-                      </span>
-                      <ArrowRight className="w-4 h-4 text-slate-400 shrink-0 rtl:rotate-180" />
-                    </button>
-                  </li>
-                ))}
+                        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0 rtl:rotate-180" />
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}
@@ -157,18 +173,26 @@ export function SearchModal() {
                 {t.search.industriesGroup}
               </h3>
               <ul className="divide-y divide-slate-100">
-                {matchedIndustries.map((ind) => (
-                  <li key={ind.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/industries/${ind.slug}`)}
-                      className="w-full flex items-center justify-between gap-4 py-2.5 text-start hover:bg-[#F5F7FA] px-2 transition-colors cursor-pointer"
-                    >
-                      <span className="text-sm font-medium text-[#172033]">{ind.name[locale]}</span>
-                      <ArrowRight className="w-4 h-4 text-slate-400 shrink-0 rtl:rotate-180" />
-                    </button>
-                  </li>
-                ))}
+                {matchedIndustries.map((ind) => {
+                  const target = `/industries/${ind.slug}`;
+                  return (
+                    <li key={ind.id}>
+                      <a
+                        href={localizeHref(target)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigate(target);
+                        }}
+                        className="w-full flex items-center justify-between gap-4 py-2.5 text-start hover:bg-[#F5F7FA] px-2 transition-colors"
+                      >
+                        <span className="text-sm font-medium text-[#172033]">
+                          {ind.name[locale]}
+                        </span>
+                        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0 rtl:rotate-180" />
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}

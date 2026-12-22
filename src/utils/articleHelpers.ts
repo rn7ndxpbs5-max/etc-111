@@ -306,7 +306,7 @@ export function evaluateArticleFreshness(
 export function buildSitemapXml(
   baseSitemapXml: string,
   publishedArticles: Array<Pick<ArticleRecord, 'slug' | 'status' | 'updatedAt' | 'publishedAt'>>,
-  siteOrigin: string = 'https://etc-et.com'
+  siteOrigin: string = 'https://www.etc-et.com'
 ): string {
   const origin = siteOrigin.replace(/\/+$/, '');
   const safeArticles = publishedArticles.filter(

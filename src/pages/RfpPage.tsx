@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Paperclip, X } from 'lucide-react';
+import { Check, Paperclip, Shield, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICE_DIVISIONS } from '../data/serviceCatalog';
 import { INDUSTRIES } from '../data/industries';
@@ -27,7 +27,7 @@ export function RfpPage() {
   const [lastName, setLastName] = useState('');
   const [businessEmail, setBusinessEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [country, setCountry] = useState('Egypt');
+  const [country, setCountry] = useState(() => (locale === 'ar' ? 'مصر' : 'Egypt'));
   const [companyName, setCompanyName] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [industry, setIndustry] = useState('');
@@ -48,6 +48,14 @@ export function RfpPage() {
   const [error, setError] = useState('');
   const [confirmationRef, setConfirmationRef] = useState('');
   const [emailResult, setEmailResult] = useState<NotificationTriggerResult | null>(null);
+
+  useEffect(() => {
+    setCountry((prev) => {
+      if (locale === 'ar' && prev === 'Egypt') return 'مصر';
+      if (locale === 'en' && prev === 'مصر') return 'Egypt';
+      return prev;
+    });
+  }, [locale]);
 
   useEffect(() => {
     const paramService = searchParams.get('service');
@@ -238,7 +246,6 @@ export function RfpPage() {
       });
       setConfirmationRef(referenceId);
 
-      // Always trigger email notification AFTER the RFP is safely saved in Firestore
       const notify = await triggerEmailNotification({
         referenceId,
         idempotencyKey,
@@ -299,6 +306,14 @@ export function RfpPage() {
           <p className="text-sm sm:text-base text-slate-200 max-w-2xl leading-relaxed">
             {t.rfp.subtitle}
           </p>
+          <p className="mt-4 inline-flex items-center gap-2 text-xs text-slate-300">
+            <Shield className="w-4 h-4 text-[#93C5FD] shrink-0" aria-hidden="true" />
+            <span>
+              {locale === 'ar'
+                ? 'تُعامل جميع بياناتك ومرفقاتك بسرية تامة، وسنرد عليك خلال يوم عمل واحد.'
+                : 'Your submission and attachments are kept confidential, and we reply within one business day.'}
+            </span>
+          </p>
         </div>
       </section>
 
@@ -315,7 +330,7 @@ export function RfpPage() {
             <div className="inline-block border border-slate-200 bg-[#F5F7FA] px-6 py-4 mb-6">
               <p className="text-xs text-slate-500 mb-1">{t.rfp.referenceLabel}</p>
               <p className="text-lg font-mono font-semibold text-[#0B1F3A] tabular-nums">
-                {confirmationRef}
+                <bdi dir="ltr">{confirmationRef}</bdi>
               </p>
             </div>
             {emailResult && (
@@ -352,7 +367,6 @@ export function RfpPage() {
           </div>
         ) : (
           <div className="bg-white border border-slate-200 p-6 sm:p-10">
-            {/* Numbered Stepper */}
             <ol className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-200 pb-6 mb-8">
               {t.rfp.steps.map((label, idx) => {
                 const n = idx + 1;
@@ -384,7 +398,6 @@ export function RfpPage() {
             </ol>
 
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Hidden honeypot for spam bots */}
               <div className="sr-only" aria-hidden="true">
                 <label htmlFor="rfp-website">Leave empty</label>
                 <input
@@ -396,6 +409,7 @@ export function RfpPage() {
                   onChange={(e) => setHoneypot(e.target.value)}
                 />
               </div>
+
               {step === 1 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
@@ -429,6 +443,7 @@ export function RfpPage() {
                     <input
                       id="rfp-email"
                       type="email"
+                      dir="ltr"
                       required
                       value={businessEmail}
                       onChange={(e) => setBusinessEmail(e.target.value)}
@@ -441,6 +456,7 @@ export function RfpPage() {
                     </label>
                     <input
                       id="rfp-phone"
+                      dir="ltr"
                       value={phoneNumber}
                       onChange={(e) => setPhoneNumber(e.target.value)}
                       className="w-full px-3.5 py-2.5 border border-slate-300 text-sm focus:outline-none focus:border-[#174A8B]"
@@ -548,15 +564,11 @@ export function RfpPage() {
                             .map((srv) => (
                               <option key={srv.id} value={srv.id}>
                                 {locale === 'ar' ? srv.titleAr : srv.titleEn}
-                                {srv.status !== 'published' ? ` (${t.servicesPage.draftLabel})` : ''}
                               </option>
                             ))}
                         </optgroup>
                       ))}
                     </select>
-                    {selectedService && selectedService.status !== 'published' && (
-                      <p className="text-xs text-[#673AB7] mt-2">{t.rfp.draftNotice}</p>
-                    )}
                   </div>
 
                   <div>
@@ -654,9 +666,9 @@ export function RfpPage() {
                       {attachments.map((att) => (
                         <li key={att.fileId} className="px-4 py-3 flex items-center justify-between gap-4 text-sm">
                           <span className="truncate text-[#172033]">
-                            {att.originalName}{' '}
+                            <bdi dir="ltr">{att.originalName}</bdi>{' '}
                             <span className="text-xs text-slate-500 tabular-nums">
-                              ({Math.max(1, Math.round(att.size / 1024))} KB)
+                              (<bdi dir="ltr">{Math.max(1, Math.round(att.size / 1024))} KB</bdi>)
                             </span>
                           </span>
                           <button
@@ -691,9 +703,17 @@ export function RfpPage() {
                         {t.rfp.editStep}
                       </button>
                     </div>
-                    <p>{firstName} {lastName} — {businessEmail}</p>
-                    <p>{companyName} ({country}){jobTitle ? ` · ${jobTitle}` : ''}</p>
-                    {phoneNumber && <p>{phoneNumber}</p>}
+                    <p>
+                      {firstName} {lastName} — <bdi dir="ltr">{businessEmail}</bdi>
+                    </p>
+                    <p>
+                      {companyName} ({country}){jobTitle ? ` · ${jobTitle}` : ''}
+                    </p>
+                    {phoneNumber && (
+                      <p>
+                        <bdi dir="ltr">{phoneNumber}</bdi>
+                      </p>
+                    )}
                   </div>
 
                   <div className="border border-slate-200 p-5 space-y-2 text-sm">
@@ -718,7 +738,7 @@ export function RfpPage() {
                     <div className="border border-slate-200 p-5 text-sm">
                       <h3 className="font-semibold text-[#0B1F3A] mb-2">{t.rfp.steps[2]}</h3>
                       <p className="text-slate-600">
-                        {attachments.map((a) => a.originalName).join(', ')}
+                        <bdi dir="ltr">{attachments.map((a) => a.originalName).join(', ')}</bdi>
                       </p>
                     </div>
                   )}

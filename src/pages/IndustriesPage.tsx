@@ -5,15 +5,15 @@ import { getDivisionById } from '../data/serviceCatalog';
 import { SeoHead } from '../components/SeoHead';
 
 export function IndustriesPage() {
-  const { locale, t, navigate } = useApp();
+  const { locale, t, navigate, localizeHref } = useApp();
 
   return (
     <div className="bg-white text-[#172033]">
       <SeoHead title={t.industries.title} description={t.industries.subtitle} />
 
-      <section className="bg-[#0B1F3A] text-white py-20">
+      <section className="bg-[#071B34] text-white py-20 border-b-2 border-[#C9A34E]/60">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
-          <p className="text-sm font-medium text-[#93C5FD] mb-3">{t.nav.industries}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C9A34E] mb-3">{t.nav.industries}</p>
           <h1 className="heading-balance text-[clamp(2rem,3.6vw,3.2rem)] font-semibold leading-tight max-w-3xl mb-4">
             {t.industries.title}
           </h1>
@@ -32,10 +32,12 @@ export function IndustriesPage() {
               className="py-12 scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
             >
               <div className="lg:col-span-4">
-                <p className="text-xs font-mono text-[#174A8B] tabular-nums mb-2">{ind.index}</p>
+                <p className="text-xs font-mono text-[#174A8B] tabular-nums mb-2">
+                  <bdi dir="ltr">{ind.index}</bdi>
+                </p>
                 <h2 className="text-2xl font-semibold text-[#0B1F3A] mb-3">
                   <a
-                    href={`/industries/${ind.slug}`}
+                    href={localizeHref(`/industries/${ind.slug}`)}
                     onClick={(e) => {
                       e.preventDefault();
                       navigate(`/industries/${ind.slug}`);
@@ -48,19 +50,19 @@ export function IndustriesPage() {
                 <p className="text-sm text-slate-600 leading-relaxed mb-5">{ind.summary[locale]}</p>
                 <div className="flex flex-wrap items-center gap-5">
                   <a
-                    href={`/industries/${ind.slug}`}
+                    href={localizeHref(`/industries/${ind.slug}`)}
                     onClick={(e) => {
                       e.preventDefault();
                       navigate(`/industries/${ind.slug}`);
                     }}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1F3A] hover:text-[#174A8B] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1F3A] hover:text-[#174A8B]"
                   >
                     <span>{t.industries.viewSector}</span>
                     <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                   </a>
                   <button
                     type="button"
-                    onClick={() => navigate(`/contact?topic=${encodeURIComponent(ind.name[locale])}`)}
+                    onClick={() => navigate(`/contact?topic=${encodeURIComponent(ind.name.en)}`)}
                     className="inline-flex items-center gap-1.5 text-sm font-medium text-[#174A8B] hover:text-[#0B1F3A] cursor-pointer"
                   >
                     <span>{t.industries.discussSector}</span>
@@ -103,7 +105,7 @@ export function IndustriesPage() {
                     return (
                       <li key={divId}>
                         <a
-                          href={`/services/${div.slug}`}
+                          href={localizeHref(`/services/${div.slug}`)}
                           onClick={(e) => {
                             e.preventDefault();
                             navigate(`/services/${div.slug}`);

@@ -1,13 +1,35 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: etc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-etc_production}
+      POSTGRES_USER: ${POSTGRES_USER:-etc_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_env}
+    volumes:
+      - etc_pgdata:/var/lib/postgresql/data
+      - ./db/migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-etc_app} -d ${POSTGRES_DB:-etc_production}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   etc-web:
     build:
       context: .
       dockerfile: Dockerfile
       args:
         VITE_PUBLIC_SITE_URL: ${VITE_PUBLIC_SITE_URL:-https://etc-et.com}
+        VITE_STANDALONE_MODE: ${VITE_STANDALONE_MODE:-true}
     image: etc-corporate-website:latest
     container_name: etc-web
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "${PORT:-3000}:3000"
     env_file:
@@ -17,6 +39,9 @@ services:
       PORT: "3000"
       DATA_DIR: /data/logs
       UPLOAD_DIR: /data/uploads
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      DISABLE_GOOGLE_AUTH_CHECK: ${DISABLE_GOOGLE_AUTH_CHECK:-true}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-etc_app}:${POSTGRES_PASSWORD:-change_me_in_env}@postgres:5432/${POSTGRES_DB:-etc_production}}
     volumes:
       - etc_data:/data
     healthcheck:
@@ -33,4 +58,5 @@ services:
       start_period: 15s
 
 volumes:
+  etc_pgdata:
   etc_data:

@@ -427,6 +427,7 @@ export interface SiteSettings {
   officeAddressEn?: string;
   officeAddressAr?: string;
   logoUrl?: string;
+  facebookUrl?: string;
   linkedInUrl?: string;
   establishedYear?: string;
   updatedAt: string;
