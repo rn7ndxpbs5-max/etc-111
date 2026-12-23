@@ -10,7 +10,7 @@ import { FacebookIcon } from './FacebookIcon';
  * Premium four-channel floating contact menu visible across all public pages.
  * Anchored bottom-right in English (LTR) and bottom-left in Arabic (RTL).
  * Includes Email, WhatsApp (both official numbers), Facebook, and Phone
- * (both official numbers), plus a shortcut to the Contact Us form.
+ * (both official numbers), plus a shortcut to the Contact Us page.
  */
 export function FloatingContactWidget() {
   const { locale, t, siteSettings, routePath, navigate } = useApp();

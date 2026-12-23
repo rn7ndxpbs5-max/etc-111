@@ -13,6 +13,7 @@ import {
   enqueueAndSendNotification,
   ensureWritableDirectory,
   getEmailConfigStatus,
+  getStorageFallbackStatus,
   isDataDirWritable,
   loadJobs,
   PRIVATE_DATA_DIR,
@@ -95,6 +96,9 @@ import type {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+// When bundled by esbuild into dist-server/server.mjs (Docker / standalone production),
+// __dirname is <app>/dist-server, so resolve project-root assets from its parent directory.
+const APP_ROOT = path.basename(__dirname) === 'dist-server' ? path.resolve(__dirname, '..') : __dirname;
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -126,7 +130,7 @@ const disableGoogleAuthCheck = process.env.DISABLE_GOOGLE_AUTH_CHECK === 'true';
 let firebaseWebApiKey = '';
 if (!disableGoogleAuthCheck) {
   try {
-    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    const cfgPath = path.resolve(APP_ROOT, 'firebase-applet-config.json');
     if (fs.existsSync(cfgPath)) {
       const rawCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
       firebaseWebApiKey = String(rawCfg.apiKey || '');
@@ -144,7 +148,7 @@ const preferredUploadDir = process.env.UPLOAD_DIR?.trim()
     : undefined;
 const PRIVATE_UPLOAD_DIR = ensureWritableDirectory(
   preferredUploadDir,
-  path.resolve(__dirname, '.private_uploads'),
+  path.resolve(APP_ROOT, '.private_uploads'),
   'uploads'
 );
 setUploadDirForEmailAttachments(PRIVATE_UPLOAD_DIR);
@@ -256,10 +260,16 @@ const EXTENSION_CANONICAL_MIME: Record<string, string> = {
 const ALLOWED_MIME_TYPES = new Set(Object.values(EXTENSION_CANONICAL_MIME));
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024); // 10MB default
 
-// Lightweight in-memory sliding-window rate limiter
+// Lightweight in-memory sliding-window rate limiter with bounded memory pruning
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
   const now = Date.now();
+  if (rateBuckets.size > 5000) {
+    for (const [k, v] of rateBuckets.entries()) {
+      if (v.resetAt <= now) rateBuckets.delete(k);
+    }
+    if (rateBuckets.size > 5000) rateBuckets.clear();
+  }
   const bucket = rateBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
@@ -576,10 +586,11 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     if (ENABLE_FRAME_GUARD) {
       res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     }
-    const proto = String(req.get('x-forwarded-proto') || req.protocol || '').toLowerCase();
+    const proto = getRequestProto(req);
     if (isProduction && proto === 'https') {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
@@ -611,8 +622,8 @@ async function startServer() {
       next();
       return;
     }
-    const reqProto = req.get('x-forwarded-proto') || req.protocol || 'http';
-    const reqHost = req.get('x-forwarded-host') || req.get('host') || '';
+    const reqProto = getRequestProto(req);
+    const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '').trim();
     const sameOrigin = reqHost ? `${reqProto}://${reqHost}` : '';
 
     if (origin === sameOrigin || ALLOWED_ORIGINS.has(origin)) {
@@ -664,6 +675,7 @@ async function startServer() {
       database: pgHealth,
       storage: {
         ...getStorageHealthSummary(storageConfig),
+        ...getStorageFallbackStatus(),
         uploadsWritable,
         dataWritable,
       },
@@ -800,6 +812,8 @@ async function startServer() {
       return;
     }
     res.setHeader('Content-Disposition', `attachment; filename="${sanitizeBaseName(match)}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.sendFile(resolved);
   });
 
@@ -2331,8 +2345,8 @@ async function startServer() {
   app.get('/sitemap.xml', (req: Request, res: Response) => {
     const siteOrigin = process.env.PUBLIC_SITE_URL?.trim() || getBaseUrl(req) || 'https://etc-et.com';
     const baseCandidates = [
-      path.resolve(__dirname, 'public', 'sitemap.xml'),
-      path.resolve(__dirname, 'dist', 'sitemap.xml'),
+      path.resolve(APP_ROOT, 'public', 'sitemap.xml'),
+      path.resolve(APP_ROOT, 'dist', 'sitemap.xml'),
     ];
     let baseXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n';
     for (const candidate of baseCandidates) {
@@ -2346,6 +2360,20 @@ async function startServer() {
     res.status(200).send(xml);
   });
 
+  // Redirect legacy public /careers URLs to the new /why-etc page
+  app.get(/^\/(?:(en|ar)\/)?careers\/?$/, (req: Request, res: Response) => {
+    const match = (req.path || '').match(/^\/(en|ar)\//);
+    const target = match ? `/${match[1]}/why-etc` : '/why-etc';
+    res.redirect(301, target);
+  });
+
+  // Redirect legacy /insights index URLs to the populated Tax Knowledge Center
+  app.get(/^\/(?:(en|ar)\/)?insights\/?$/, (req: Request, res: Response) => {
+    const match = (req.path || '').match(/^\/(en|ar)\//);
+    const target = match ? `/${match[1]}/resources/tax-knowledge` : '/resources/tax-knowledge';
+    res.redirect(301, target);
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -2354,7 +2382,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
+    const distDir = path.resolve(APP_ROOT, 'dist');
     const indexHtmlPath = path.join(distDir, 'index.html');
     const cachedIndexHtml = fs.existsSync(indexHtmlPath)
       ? fs.readFileSync(indexHtmlPath, 'utf8')
@@ -2379,6 +2407,159 @@ async function startServer() {
           .replace(/<link rel="alternate" hreflang="en" href="[^"]*" \/>/, `<link rel="alternate" hreflang="en" href="${enUrl}" />`)
           .replace(/<link rel="alternate" hreflang="ar" href="[^"]*" \/>/, `<link rel="alternate" hreflang="ar" href="${arUrl}" />`)
           .replace(/<link rel="alternate" hreflang="x-default" href="[^"]*" \/>/, `<link rel="alternate" hreflang="x-default" href="${enUrl}" />`);
+        const ROUTE_SEO: Record<string, { en: [string, string]; ar: [string, string] }> = {
+          '/about': {
+            en: [
+              'About ETC — Egyptian Tax for Consultation (Established 2009)',
+              'Learn about Egyptian Tax for Consultation (ETC), established in 2009, providing tax, accounting, and financial advisory services in Egypt.',
+            ],
+            ar: [
+              'عن ETC — المصرية للاستشارات الضريبية (تأسست عام 2009)',
+              'تعرّف على المصرية للاستشارات الضريبية (ETC)، تأسست عام 2009 وتقدم خدمات الضرائب والمحاسبة والاستشارات المالية في مصر.',
+            ],
+          },
+          '/why-etc': {
+            en: [
+              'Why ETC? — Egyptian Tax for Consultation',
+              "Discover ETC's approach to professional advisory services, combining technical expertise, careful analysis, and a commitment to supporting clients' business objectives.",
+            ],
+            ar: [
+              'لماذا تختار ETC؟ — المصرية للاستشارات الضريبية',
+              'تعرّف على منهجية المصرية للاستشارات الضريبية (ETC) في تقديم الخدمات الضريبية والمحاسبية والاستشارية التي تجمع بين الخبرة الفنية والتحليل الدقيق.',
+            ],
+          },
+          '/our-partners': {
+            en: [
+              'OUR SUCCESS PARTNERS — Egyptian Tax for Consultation (ETC)',
+              'Explore the authentic organizations featured in the Egyptian Tax for Consultation (ETC) company profile across Egypt.',
+            ],
+            ar: [
+              'شركاء نجاحنا — المصرية للاستشارات الضريبية (ETC)',
+              'استعرض قائمة الجهات الموثقة في ملف شركة المصرية للاستشارات الضريبية (ETC) بشعاراتها الأصلية.',
+            ],
+          },
+          '/services': {
+            en: [
+              'Services — Egyptian Tax for Consultation (ETC)',
+              'Explore 18 professional practice divisions across tax, international tax, accounting, internal audit, financial advisory, corporate services, and social insurance.',
+            ],
+            ar: [
+              'الخدمات — المصرية للاستشارات الضريبية (ETC)',
+              'استعرض 18 قسمًا مهنيًا في الضرائب والضرائب الدولية والمحاسبة والمراجعة الداخلية والاستشارات المالية وتأسيس الشركات والتأمينات الاجتماعية.',
+            ],
+          },
+          '/industries': {
+            en: [
+              'Industries We Serve — Egyptian Tax for Consultation (ETC)',
+              'Explore the 11 economic sectors supported by Egyptian Tax for Consultation (ETC) across Egypt.',
+            ],
+            ar: [
+              'القطاعات التي نخدمها — المصرية للاستشارات الضريبية (ETC)',
+              'تعرّف على 11 قطاعًا اقتصاديًا تدعمها المصرية للاستشارات الضريبية (ETC) في مصر.',
+            ],
+          },
+          '/contact': {
+            en: [
+              'Contact Us — Egyptian Tax for Consultation (ETC)',
+              'Contact Egyptian Tax for Consultation (ETC) directly via phone, WhatsApp, or official email addresses etc@etc-et.com and mohamed@etc-et.com.',
+            ],
+            ar: [
+              'تواصل معنا — المصرية للاستشارات الضريبية (ETC)',
+              'تواصل مباشرة مع المصرية للاستشارات الضريبية (ETC) عبر الهاتف أو واتساب أو البريد الإلكتروني الرسمي etc@etc-et.com و mohamed@etc-et.com.',
+            ],
+          },
+          '/resources': {
+            en: [
+              'Resources & Knowledge Hub — Egyptian Tax for Consultation (ETC)',
+              'Explore ETC’s structured Resources Hub covering Egyptian tax briefings, practical guides, interactive compliance checklists, FAQs, and business reference packs.',
+            ],
+            ar: [
+              'مركز الموارد والمعرفة الضريبية — المصرية للاستشارات الضريبية (ETC)',
+              'مركز الموارد المتكامل من ETC: المركز المعرفي الضريبي، الأدلة الضريبية العملية، قوائم الامتثال التفاعلية، الأسئلة الشائعة، وموارد الأعمال.',
+            ],
+          },
+          '/resources/tax-knowledge': {
+            en: [
+              'Tax Knowledge Center — Egyptian Tax for Consultation (ETC)',
+              'Evergreen educational briefings covering Egyptian tax updates, corporate income tax, VAT, electronic invoicing, transfer pricing, tax compliance, and audit readiness.',
+            ],
+            ar: [
+              'المركز المعرفي الضريبي — المصرية للاستشارات الضريبية (ETC)',
+              'مراجع معرفية مستدامة تغطي التحديثات الضريبية المصرية، ضريبة دخل الشركات، القيمة المضافة، الفاتورة الإلكترونية، تسعير المعاملات، الامتثال، والفحص الضريبي.',
+            ],
+          },
+          '/resources/tax-guides': {
+            en: [
+              'Tax Guides — Egyptian Tax for Consultation (ETC)',
+              'Structured practical guides covering corporate tax compliance, tax audit preparation, VAT documentation, transfer pricing, and accounting record organization.',
+            ],
+            ar: [
+              'الأدلة الضريبية — المصرية للاستشارات الضريبية (ETC)',
+              'أدلة تعليمية منظمة تغطي ضريبة الشركات، الاستعداد للفحص الضريبي، توثيق القيمة المضافة، تسعير المعاملات، وتنظيم السجلات المحاسبية.',
+            ],
+          },
+          '/resources/business-compliance': {
+            en: [
+              'Business Compliance — Egyptian Tax for Consultation (ETC)',
+              'Interactive educational compliance modules covering documentation organization, accounting records, tax filing preparation, internal controls, and audit readiness.',
+            ],
+            ar: [
+              'الامتثال الضريبي والمحاسبي — المصرية للاستشارات الضريبية (ETC)',
+              'وحدات تنظيمية تفاعلية لتنظيم المستندات وإدارة السجلات المحاسبية والتحضير للإقرارات الضريبية والرقابة الداخلية والجاهزية للفحص.',
+            ],
+          },
+          '/resources/faqs': {
+            en: [
+              'Frequently Asked Questions — Egyptian Tax for Consultation (ETC)',
+              'Clear answers to common questions about ETC’s services, tax advisory, accounting, transfer pricing, compliance, and initial consultations.',
+            ],
+            ar: [
+              'الأسئلة الشائعة — المصرية للاستشارات الضريبية (ETC)',
+              'إجابات واضحة وموجزة حول خدمات ETC والاستشارات الضريبية والمحاسبية وتسعير المعاملات والامتثال الضريبي والتواصل.',
+            ],
+          },
+          '/resources/business-resources': {
+            en: [
+              'Business Resources — Egyptian Tax for Consultation (ETC)',
+              'Practical on-page business reference packs and printable preparation checklists designed for immediate internal use by finance teams.',
+            ],
+            ar: [
+              'موارد الأعمال — المصرية للاستشارات الضريبية (ETC)',
+              'قوائم تحضير عملية وأطر تنظيم السجلات ومراجع تخطيط قابلة للطباعة والنسخ المباشر من الصفحة.',
+            ],
+          },
+          '/insights': {
+            en: [
+              'Tax Knowledge Center — Egyptian Tax for Consultation (ETC)',
+              'Bilingual Egyptian and international tax insights, VAT, e-invoicing, transfer pricing, and regulatory updates referenced to official sources.',
+            ],
+            ar: [
+              'مركز المعرفة الضريبية — المصرية للاستشارات الضريبية (ETC)',
+              'مرجع مهني ثنائي اللغة للتحديثات الضريبية المصرية والدولية وضريبة القيمة المضافة والفاتورة الإلكترونية وتسعير المعاملات.',
+            ],
+          },
+          '/privacy': {
+            en: [
+              'Privacy Policy — Egyptian Tax for Consultation (ETC)',
+              'How Egyptian Tax for Consultation (ETC) collects, uses, retains, and safeguards personal data under Egyptian Law No. 151 of 2020.',
+            ],
+            ar: [
+              'سياسة الخصوصية — المصرية للاستشارات الضريبية (ETC)',
+              'كيفية جمع البيانات الشخصية واستخدامها وحمايتها لدى المصرية للاستشارات الضريبية (ETC) وفقًا لقانون حماية البيانات الشخصية رقم 151 لسنة 2020.',
+            ],
+          },
+          '/terms': {
+            en: [
+              'Terms of Use — Egyptian Tax for Consultation (ETC)',
+              'General terms governing access to and use of the Egyptian Tax for Consultation (ETC) website and its published information.',
+            ],
+            ar: [
+              'شروط الاستخدام — المصرية للاستشارات الضريبية (ETC)',
+              'الشروط العامة لاستخدام موقع المصرية للاستشارات الضريبية (ETC) ونطاق المعلومات المنشورة عليه.',
+            ],
+          },
+        };
+        const routeMeta = ROUTE_SEO[cleanSuffix];
         if (isAr) {
           html = html
             .replace('<html lang="en" dir="ltr">', '<html lang="ar" dir="rtl">')
@@ -2398,6 +2579,20 @@ async function startServer() {
               'property="og:locale:alternate" content="ar_EG"',
               'property="og:locale:alternate" content="en_US"'
             );
+        }
+        if (routeMeta) {
+          const [seoTitle, seoDesc] = isAr ? routeMeta.ar : routeMeta.en;
+          const esc = (s: string) =>
+            s
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;');
+          html = html
+            .replace(/<title>[^<]*<\/title>/, `<title>${esc(seoTitle)}</title>`)
+            .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/, `<meta name="description" content="${esc(seoDesc)}" />`)
+            .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/, `<meta property="og:title" content="${esc(seoTitle)}" />`)
+            .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/, `<meta property="og:description" content="${esc(seoDesc)}" />`);
         }
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.status(200).send(html);

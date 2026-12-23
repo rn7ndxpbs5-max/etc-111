@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
   ChevronDown,
+  ClipboardCheck,
+  FileText,
+  FolderKanban,
   Globe,
+  HelpCircle,
   Mail,
   Menu,
   MessageCircle,
@@ -12,12 +17,21 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { OFFICIAL_FACEBOOK_URL } from '../data/companyProfile';
+import { RESOURCES_NAV_ITEMS } from '../data/resourcesCatalog';
 import { DIVISION_GROUPS, SERVICE_DIVISIONS } from '../data/serviceCatalog';
 import { isSafeHttpUrl } from '../utils/validation';
 import { toTelHref, toWhatsAppHref, WHATSAPP_PREFILL } from '../utils/phone';
 import { getDivisionIcon } from '../utils/divisionIcons';
 import { BrandMark } from './BrandMark';
 import { FacebookIcon } from './FacebookIcon';
+
+const RESOURCE_MENU_ICONS: Record<string, typeof BookOpen> = {
+  'tax-knowledge': BookOpen,
+  'tax-guides': FileText,
+  'business-compliance': ClipboardCheck,
+  faqs: HelpCircle,
+  'business-resources': FolderKanban,
+};
 
 export function Header() {
   const {
@@ -29,7 +43,6 @@ export function Header() {
     setLocale,
     setSearchOpen,
     siteSettings,
-    publishedArticles,
   } = useApp();
 
   const primaryPhone = siteSettings.primaryPhone || siteSettings.phone || '01004549800';
@@ -39,13 +52,19 @@ export function Header() {
     siteSettings.facebookUrl && isSafeHttpUrl(siteSettings.facebookUrl)
       ? siteSettings.facebookUrl
       : OFFICIAL_FACEBOOK_URL;
-  const showInsights = publishedArticles.length >= 3;
 
   const [megaOpen, setMegaOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMobileGroup, setOpenMobileGroup] = useState<string | null>(null);
+  const [mobileResourcesOpen, setMobileResourcesOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    setMegaOpen(false);
+    setResourcesOpen(false);
+  }, [routePath]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
@@ -57,12 +76,14 @@ export function Header() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMegaOpen(false);
+        setResourcesOpen(false);
         setMobileOpen(false);
       }
     };
     const onClickOutside = (e: MouseEvent) => {
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setMegaOpen(false);
+        setResourcesOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -75,8 +96,7 @@ export function Header() {
 
   const secondaryNavLinks = [
     { label: t.nav.industries, to: '/industries' },
-    ...(showInsights ? [{ label: t.nav.insights, to: '/insights' }] : []),
-    { label: t.nav.careers, to: '/careers' },
+    { label: t.nav.whyEtc, to: '/why-etc' },
   ];
 
   const isActive = (target: string) =>
@@ -129,16 +149,17 @@ export function Header() {
           <BrandMark />
         </a>
 
-        {/* Clean single-row desktop navigation */}
+        {/* Clean single-row desktop navigation: HOME | ABOUT ETC | SERVICES | INDUSTRIES | WHY ETC | RESOURCES | CONTACT US */}
         <nav
           aria-label={primaryNavAria}
-          className="hidden xl:flex items-center gap-6 text-[14px] font-medium text-[#172033]"
+          className="hidden xl:flex items-center gap-5 text-[14px] font-medium text-[#172033]"
         >
           <a
             href={localizeHref('/')}
             onClick={(e) => {
               e.preventDefault();
               setMegaOpen(false);
+              setResourcesOpen(false);
               navigate('/');
             }}
             data-active={routePath === '/' ? 'true' : 'false'}
@@ -156,6 +177,7 @@ export function Header() {
             onClick={(e) => {
               e.preventDefault();
               setMegaOpen(false);
+              setResourcesOpen(false);
               navigate('/about');
             }}
             data-active={isActive('/about') ? 'true' : 'false'}
@@ -172,10 +194,14 @@ export function Header() {
             type="button"
             aria-expanded={megaOpen}
             aria-haspopup="true"
-            onClick={() => setMegaOpen((prev) => !prev)}
+            onClick={() => {
+              setResourcesOpen(false);
+              setMegaOpen((prev) => !prev);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
+                setResourcesOpen(false);
                 setMegaOpen(true);
               }
             }}
@@ -199,6 +225,7 @@ export function Header() {
               onClick={(e) => {
                 e.preventDefault();
                 setMegaOpen(false);
+                setResourcesOpen(false);
                 navigate(item.to);
               }}
               data-active={isActive(item.to) ? 'true' : 'false'}
@@ -211,6 +238,34 @@ export function Header() {
               {item.label}
             </a>
           ))}
+
+          <button
+            type="button"
+            aria-expanded={resourcesOpen}
+            aria-haspopup="true"
+            onClick={() => {
+              setMegaOpen(false);
+              setResourcesOpen((prev) => !prev);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setMegaOpen(false);
+                setResourcesOpen(true);
+              }
+            }}
+            data-active={resourcesOpen || isActive('/resources') ? 'true' : 'false'}
+            className={`nav-link-gold inline-flex items-center gap-1 whitespace-nowrap shrink-0 py-1.5 transition-colors cursor-pointer ${
+              resourcesOpen || isActive('/resources')
+                ? 'text-[#071B34] font-semibold'
+                : 'hover:text-[#071B34]'
+            }`}
+          >
+            <span>{t.nav.resources}</span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${resourcesOpen ? 'rotate-180 text-[#C9A34E]' : ''}`}
+            />
+          </button>
         </nav>
 
         {/* Actions: Search, Language Switcher, prominent Gold Contact Us button */}
@@ -264,6 +319,7 @@ export function Header() {
             type="button"
             onClick={() => {
               setMegaOpen(false);
+              setResourcesOpen(false);
               navigate('/contact');
             }}
             className="btn-contact-gold hidden sm:inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
@@ -359,6 +415,70 @@ export function Header() {
                   <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180 text-[#C9A34E]" />
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Resources Mega Menu — 5 Structured Knowledge Pillars + Hub */}
+      {resourcesOpen && (
+        <div
+          className="hidden xl:block absolute inset-x-0 top-[74px] bg-white border-b border-slate-200 shadow-2xl mega-menu-enter"
+          role="region"
+          aria-label={t.resourcesMenu.heading}
+        >
+          <div className="h-[2px] bg-gradient-to-r from-[#071B34] via-[#C9A34E] to-[#071B34]" />
+          <div className="max-w-[1380px] mx-auto px-8 py-8">
+            <div className="grid grid-cols-5 gap-5">
+              {RESOURCES_NAV_ITEMS.map((item) => {
+                const Icon = RESOURCE_MENU_ICONS[item.id] || BookOpen;
+                return (
+                  <a
+                    key={item.id}
+                    href={localizeHref(item.to)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(item.to);
+                      setResourcesOpen(false);
+                    }}
+                    className="group flex flex-col justify-between p-5 border border-slate-200 hover:border-[#C9A34E] bg-[#F8FAFC]/60 hover:bg-white transition-all hover:shadow-[0_10px_24px_rgba(7,27,52,0.08)]"
+                  >
+                    <div>
+                      <div className="w-9 h-9 bg-[#071B34] text-[#E7D5A3] flex items-center justify-center mb-3.5 group-hover:bg-[#102B50] transition-colors">
+                        <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                      </div>
+                      <h3 className="text-[14px] font-semibold text-[#071B34] group-hover:text-[#102B50] mb-2 leading-snug">
+                        {item.title[locale]}
+                      </h3>
+                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                        {item.description[locale]}
+                      </p>
+                    </div>
+                    <div className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold text-[#C9A34E]">
+                      <span>{locale === 'ar' ? 'فتح القسم' : 'Explore'}</span>
+                      <ArrowRight
+                        className="w-3 h-3 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-slate-200 flex items-center justify-between gap-6">
+              <p className="text-xs text-slate-600">{t.resourcesMenu.subheading}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  navigate('/resources');
+                  setResourcesOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#071B34] hover:bg-[#102B50] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span>{t.resourcesMenu.viewHub}</span>
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180 text-[#C9A34E]" />
+              </button>
             </div>
           </div>
         </div>
@@ -472,6 +592,52 @@ export function Header() {
                 {item.label}
               </a>
             ))}
+
+            {/* Mobile Resources Accordion */}
+            <div className="py-2 border-b border-slate-100">
+              <button
+                type="button"
+                aria-expanded={mobileResourcesOpen}
+                onClick={() => setMobileResourcesOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between py-2 text-start text-base font-medium text-[#071B34] cursor-pointer"
+              >
+                <span>{t.nav.resources}</span>
+                <ChevronDown
+                  className={`w-4 h-4 shrink-0 text-[#C9A34E] transition-transform duration-200 ${
+                    mobileResourcesOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {mobileResourcesOpen && (
+                <div className="flex flex-col gap-1 ps-3 pb-2 border-s border-[#C9A34E]/60 ms-1">
+                  <a
+                    href={localizeHref('/resources')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/resources');
+                      setMobileOpen(false);
+                    }}
+                    className="py-1.5 text-sm font-semibold text-[#071B34]"
+                  >
+                    {t.resourcesMenu.viewHub}
+                  </a>
+                  {RESOURCES_NAV_ITEMS.map((item) => (
+                    <a
+                      key={item.id}
+                      href={localizeHref(item.to)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate(item.to);
+                        setMobileOpen(false);
+                      }}
+                      className="py-1.5 text-sm text-slate-700 hover:text-[#071B34]"
+                    >
+                      {item.title[locale]}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="mt-6 flex flex-col gap-3">

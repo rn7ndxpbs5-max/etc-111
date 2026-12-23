@@ -14,13 +14,13 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   legalNameAr: 'المصرية للاستشارات الضريبية (ETC)',
   ownerNameEn: 'Mohamed Abdel Ghany',
   ownerNameAr: 'محمد عبد الغني',
-  ownerTitleEn: 'Owner & General Manager',
-  ownerTitleAr: 'المالك والمدير العام',
+  ownerTitleEn: 'General Manager',
+  ownerTitleAr: 'المدير العام',
   primaryPhone: '01004549800',
   secondaryPhone: '01027766844',
   officialEmail: 'etc@etc-et.com',
   secondaryEmail: 'mohamed@etc-et.com',
-  officialWebsite: 'https://www.etc-et.com',
+  officialWebsite: 'https://etc-et.com',
   phone: '01004549800',
   officeAddressEn: OFFICIAL_OFFICE_ADDRESS.en,
   officeAddressAr: OFFICIAL_OFFICE_ADDRESS.ar,
@@ -29,15 +29,6 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   linkedInUrl: '',
   updatedAt: '2026-12-22T00:00:00.000Z',
 };
-
-export const CORPORATE_PLACEHOLDERS = {
-  officeHours: '[OFFICE_HOURS]',
-  crNumber: '[CR_NUMBER]',
-  taxId: '[TAX_ID]',
-  auditLicenseNo: '[LICENSE_NO]',
-  googleMapsPinUrl: '[GOOGLE_MAPS_PIN_URL]',
-  careersEmail: 'careers@etc-et.com',
-} as const;
 
 export interface WhyEtcItem {
   index: string;

@@ -9,6 +9,7 @@ import { ContactCardsSection } from '../components/ContactCardsSection';
 import { DirectContactButtons } from '../components/DirectContactButtons';
 import { FacebookIcon } from '../components/FacebookIcon';
 import { SeoHead } from '../components/SeoHead';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 export function ContactPage() {
   const { locale, t, siteSettings } = useApp();
@@ -34,6 +35,16 @@ export function ContactPage() {
   return (
     <div className="bg-white text-[#172033]">
       <SeoHead title={t.contact.title} description={t.contact.subtitle} />
+
+      {/* Breadcrumb strip */}
+      <div className="bg-[#071B34] border-b border-white/5 pt-6">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
+          <Breadcrumbs
+            items={[{ label: t.nav.home, to: '/' }, { label: t.nav.contact }]}
+            className="!mb-0"
+          />
+        </div>
+      </div>
 
       {/* 1. Primary Four-Card Direct Contact Hub (Email, WhatsApp, Facebook, Phone + Address) */}
       <ContactCardsSection asHeading="h1" compactTop />

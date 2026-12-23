@@ -60,6 +60,20 @@ export interface EmailConfigStatus {
   missing: string[];
 }
 
+const storageFallbackLabels = new Set<string>();
+
+export function getStorageFallbackStatus(): {
+  fallbackActive: boolean;
+  dataFallbackActive: boolean;
+  uploadsFallbackActive: boolean;
+} {
+  return {
+    fallbackActive: storageFallbackLabels.size > 0,
+    dataFallbackActive: storageFallbackLabels.has('data'),
+    uploadsFallbackActive: storageFallbackLabels.has('uploads'),
+  };
+}
+
 export function ensureWritableDirectory(preferredDir: string | undefined, fallbackDir: string, label: string): string {
   const candidates = preferredDir ? [path.resolve(preferredDir), path.resolve(fallbackDir)] : [path.resolve(fallbackDir)];
   for (const dir of candidates) {
@@ -67,8 +81,14 @@ export function ensureWritableDirectory(preferredDir: string | undefined, fallba
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
       }
+      try {
+        fs.chmodSync(dir, 0o700);
+      } catch {
+        // Ignore chmod errors on filesystems that do not support POSIX permissions
+      }
       fs.accessSync(dir, fs.constants.W_OK);
       if (preferredDir && dir !== path.resolve(preferredDir)) {
+        storageFallbackLabels.add(label);
         process.stderr.write(
           `${JSON.stringify({
             ts: new Date().toISOString(),
@@ -78,12 +98,15 @@ export function ensureWritableDirectory(preferredDir: string | undefined, fallba
             fallbackUsed: true,
           })}\n`
         );
+      } else {
+        storageFallbackLabels.delete(label);
       }
       return dir;
     } catch {
       // Try fallback directory if configured directory is not writable
     }
   }
+  storageFallbackLabels.add(label);
   return path.resolve(fallbackDir);
 }
 
@@ -353,7 +376,7 @@ export function buildNotificationEmailHtml(job: EmailNotificationJob): string {
         </div>
       </div>
       <div style="background:#F5F7FA;padding:14px 28px;border-top:1px solid #E2E8F0;font-size:12px;color:#475569;">
-        <p style="margin:0;">ETC (المصرية للاستشارات الضريبية) · Owner &amp; General Manager: Mohamed Abdel Ghany</p>
+        <p style="margin:0;">ETC (المصرية للاستشارات الضريبية) · General Manager: Mohamed Abdel Ghany</p>
         <p style="margin:4px 0 0;">01004549800 · 01027766844 · etc@etc-et.com · mohamed@etc-et.com</p>
       </div>
     </div>

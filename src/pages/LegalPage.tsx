@@ -1,18 +1,19 @@
 import { useApp } from '../context/AppContext';
 import { SeoHead } from '../components/SeoHead';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 interface LegalPageProps {
   mode: 'privacy' | 'terms';
 }
 
 export function LegalPage({ mode }: LegalPageProps) {
-  const { locale, siteSettings } = useApp();
+  const { locale, t, siteSettings } = useApp();
   const isPrivacy = mode === 'privacy';
   const officialEmail = siteSettings.officialEmail || 'etc@etc-et.com';
   const firmName =
     locale === 'ar'
       ? 'المصرية للاستشارات الضريبية (ETC)'
-      : 'Egyptian Tax Consultants (ETC)';
+      : 'Egyptian Tax for Consultation (ETC)';
 
   const title = isPrivacy
     ? locale === 'ar'
@@ -25,16 +26,17 @@ export function LegalPage({ mode }: LegalPageProps) {
   const description = isPrivacy
     ? locale === 'ar'
       ? 'كيف تجمع المصرية للاستشارات الضريبية (ETC) البيانات الشخصية وتستخدمها وتحميها وفقًا لقانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020.'
-      : 'How Egyptian Tax Consultants (ETC) collects, uses, retains, and safeguards personal data in line with Egyptian Personal Data Protection Law No. 151 of 2020.'
+      : 'How Egyptian Tax for Consultation (ETC) collects, uses, retains, and safeguards personal data in line with Egyptian Personal Data Protection Law No. 151 of 2020.'
     : locale === 'ar'
       ? 'الشروط العامة لاستخدام موقع المصرية للاستشارات الضريبية (ETC) ونطاق المعلومات المعروضة عليه.'
-      : 'General terms governing access to and use of the Egyptian Tax Consultants (ETC) website and its published information.';
+      : 'General terms governing access to and use of the Egyptian Tax for Consultation (ETC) website and its published information.';
 
   return (
     <div className="bg-white text-[#172033]">
       <SeoHead title={title} description={description} />
       <section className="bg-[#071B34] text-white py-16 border-b border-[#C9A34E]/60">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
+          <Breadcrumbs items={[{ label: t.nav.home, to: '/' }, { label: title }]} />
           <h1 className="text-3xl sm:text-4xl font-semibold">{title}</h1>
         </div>
       </section>
@@ -53,10 +55,11 @@ export function LegalPage({ mode }: LegalPageProps) {
               <section className="space-y-2">
                 <h2 className="text-xl font-semibold text-[#071B34]">1. البيانات التي نجمعها</h2>
                 <p>
-                  عند استخدام نماذج طلب العرض أو التواصل على الموقع، قد تُطلب منك بيانات تشمل
-                  الاسم الكامل، والمسمى الوظيفي، واسم الشركة، والبريد الإلكتروني، ورقم الهاتف،
-                  والقطاع، ووصف الاحتياج المهني، وأي مستندات تختار إرفاقها. كما قد تُجمع بيانات
-                  تقنية أساسية لضمان أمن الموقع وأدائه.
+                  عند تواصلك معنا عبر البريد الإلكتروني أو الهاتف أو واتساب أو أي من قنوات التواصل
+                  الرسمية المعلنة على الموقع، قد تشارك معنا بيانات تشمل الاسم الكامل، والمسمى
+                  الوظيفي، واسم الشركة، والبريد الإلكتروني، ورقم الهاتف، وتفاصيل الاستفسار، وأي
+                  مستندات تختار إرسالها طوعًا. كما قد تُجمع بيانات تقنية أساسية لضمان أمن الموقع
+                  وأدائه.
                 </p>
               </section>
 
@@ -126,10 +129,11 @@ export function LegalPage({ mode }: LegalPageProps) {
               <section className="space-y-2">
                 <h2 className="text-xl font-semibold text-[#071B34]">1. Data We Collect</h2>
                 <p>
-                  When you submit a Proposal Request or Contact inquiry, you may provide your name,
-                  job title, company name, email address, phone number, sector, inquiry details, and
-                  any supporting files you choose to attach. Basic technical data may also be
-                  processed to maintain site security and reliability.
+                  When you contact us by email, telephone, WhatsApp, or any official channel listed
+                  on this website, you may voluntarily provide your name, job title, company name,
+                  email address, phone number, inquiry details, and any supporting documents you
+                  choose to share. Basic technical data may also be processed to maintain site
+                  security and reliability.
                 </p>
               </section>
 
@@ -203,7 +207,7 @@ export function LegalPage({ mode }: LegalPageProps) {
             <section className="space-y-2">
               <h2 className="text-xl font-semibold text-[#071B34]">2. نشوء العلاقة المهنية</h2>
               <p>
-                لا يؤدي تصفح هذا الموقع أو إرسال استفسار أو طلب عرض عبر نماذجه إلى نشوء علاقة عميل
+                لا يؤدي تصفح هذا الموقع أو التواصل معنا عبر قنواته الرسمية إلى نشوء علاقة عميل
                 ومستشار مع {firmName}. تنشأ العلاقة المهنية ويُحدد نطاق العمل والأتعاب والمسؤوليات
                 حصرًا بموجب خطاب ارتباط رسمي موقّع بين الطرفين.
               </p>
@@ -265,7 +269,7 @@ export function LegalPage({ mode }: LegalPageProps) {
             <section className="space-y-2">
               <h2 className="text-xl font-semibold text-[#071B34]">2. Engagement Terms</h2>
               <p>
-                Browsing this website or submitting an inquiry or proposal request does not create
+                Browsing this website or contacting us through its listed channels does not create
                 an advisor-client relationship with {firmName}. Any professional engagement, scope
                 of work, fee structure, and terms of service take effect only upon execution of a
                 signed engagement letter by both parties.

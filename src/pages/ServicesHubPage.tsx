@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Search } from 'lucide-react';
+import { ArrowRight, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DIVISION_GROUPS, SERVICE_DIVISIONS } from '../data/serviceCatalog';
 import type { DivisionGroup } from '../types/domain';
@@ -7,6 +7,7 @@ import { filterServices } from '../utils/catalogHelpers';
 import { getDivisionIcon, getGroupIcon } from '../utils/divisionIcons';
 import { ServiceCard } from '../components/ServiceCard';
 import { SeoHead } from '../components/SeoHead';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 export function ServicesHubPage() {
   const { locale, t, services, navigate, localizeHref } = useApp();
@@ -42,6 +43,7 @@ export function ServicesHubPage() {
           className="absolute inset-0 bg-[radial-gradient(circle_at_85%_20%,rgba(201,163,78,0.12),transparent_42%),radial-gradient(circle_at_10%_90%,rgba(16,43,80,0.8),transparent_50%)]"
         />
         <div className="relative max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-20 lg:py-24">
+          <Breadcrumbs items={[{ label: t.nav.home, to: '/' }, { label: t.nav.services }]} />
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#C9A34E] mb-3">
             {locale === 'ar' ? 'المصرية للاستشارات الضريبية (ETC)' : 'Egyptian Tax for Consultation (ETC)'}
           </p>
@@ -97,27 +99,75 @@ export function ServicesHubPage() {
           </div>
 
           <div className="relative w-full xl:max-w-sm shrink-0">
-            <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" aria-hidden="true" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.servicesPage.searchPlaceholder}
               aria-label={t.servicesPage.searchPlaceholder}
-              className="w-full ps-10 pe-4 py-2.5 bg-white border border-slate-300 text-sm text-[#172033] focus:outline-none focus:border-[#071B34]"
+              className="w-full ps-10 pe-10 py-2.5 bg-white border border-slate-300 text-sm text-[#172033] focus:outline-none focus:border-[#071B34]"
             />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label={locale === 'ar' ? 'مسح البحث' : 'Clear search'}
+                className="absolute top-1/2 -translate-y-1/2 end-2.5 p-1 text-slate-400 hover:text-[#071B34] cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
         {query.trim() ? (
           <div className="py-10">
-            <p className="text-sm text-slate-600 mb-6 tabular-nums">
-              <bdi dir="ltr">{matchedServices.length}</bdi> {t.servicesPage.serviceCount}
-            </p>
-            {matchedServices.length === 0 ? (
-              <p className="text-sm text-slate-500 py-12 text-center border border-slate-200 bg-[#F8FAFC]">
-                {t.servicesPage.noMatches}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+              <p className="text-sm text-slate-600 tabular-nums">
+                <bdi dir="ltr">{matchedServices.length}</bdi> {t.servicesPage.serviceCount}
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setGroupFilter('all');
+                }}
+                className="text-xs font-semibold text-[#102B50] hover:text-[#071B34] underline underline-offset-4 cursor-pointer"
+              >
+                {locale === 'ar' ? 'عرض جميع الأقسام' : 'Show all divisions'}
+              </button>
+            </div>
+            {matchedServices.length === 0 ? (
+              <div className="py-14 px-6 text-center border border-slate-200 bg-[#F8FAFC] space-y-4">
+                <p className="text-base font-semibold text-[#071B34]">
+                  {t.servicesPage.noMatches}
+                </p>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">
+                  {locale === 'ar'
+                    ? 'جرّب كلمة بحث مختلفة أو أعد ضبط الفلاتر لاستعراض جميع الأقسام المهنية الـ 18.'
+                    : 'Try another keyword or clear your filters to browse all 18 practice divisions.'}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                      setGroupFilter('all');
+                    }}
+                    className="px-5 py-2.5 bg-[#071B34] hover:bg-[#102B50] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    {locale === 'ar' ? 'مسح البحث والفلاتر' : 'Clear search & filters'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/contact')}
+                    className="px-5 py-2.5 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    {t.nav.contact}
+                  </button>
+                </div>
+              </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {matchedServices.map((srv, idx) => (
@@ -158,7 +208,7 @@ export function ServicesHubPage() {
                         >
                           <span
                             aria-hidden="true"
-                            className="absolute inset-x-0 top-0 h-[3px] bg-[#C9A34E] scale-x-0 group-hover:scale-x-100 origin-start transition-transform duration-300 ease-out"
+                            className="absolute inset-x-0 top-0 z-20 h-[3px] bg-[#C9A34E] scale-x-0 group-hover:scale-x-100 origin-left rtl:origin-right transition-transform duration-300 ease-out pointer-events-none"
                           />
                           <div>
                             <div className="flex items-center justify-between gap-3 mb-5">

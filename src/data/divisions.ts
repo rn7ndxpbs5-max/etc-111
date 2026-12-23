@@ -135,8 +135,8 @@ export const SERVICE_DIVISIONS: ServiceDivision[] = [
     regulatedDivision: true,
     sourceType: 'proposed',
     disclaimer: {
-      en: 'Statutory audit engagements are executed under applicable Egyptian professional licensing (License No. [LICENSE_NO]) and remain strictly independent from accounting and advisory engagements.',
-      ar: 'تُنفذ أعمال المراجعة القانونية وفق التراخيص المهنية السارية في مصر (رقم الترخيص: [LICENSE_NO]) مع الفصل التام عن أعمال المحاسبة والاستشارات.',
+      en: 'Statutory audit engagements are executed under applicable Egyptian professional licensing and remain strictly independent from accounting and advisory engagements.',
+      ar: 'تُنفذ أعمال المراجعة القانونية وفق التراخيص المهنية السارية في مصر مع الفصل التام عن أعمال المحاسبة والاستشارات.',
     },
   },
   {

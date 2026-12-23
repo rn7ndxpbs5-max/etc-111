@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { INDUSTRIES } from '../data/industries';
 import { getDivisionById } from '../data/serviceCatalog';
 import { SeoHead } from '../components/SeoHead';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 export function IndustriesPage() {
   const { locale, t, navigate, localizeHref } = useApp();
@@ -13,6 +14,7 @@ export function IndustriesPage() {
 
       <section className="bg-[#071B34] text-white py-20 border-b-2 border-[#C9A34E]/60">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
+          <Breadcrumbs items={[{ label: t.nav.home, to: '/' }, { label: t.nav.industries }]} />
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C9A34E] mb-3">{t.nav.industries}</p>
           <h1 className="heading-balance text-[clamp(2rem,3.6vw,3.2rem)] font-semibold leading-tight max-w-3xl mb-4">
             {t.industries.title}
@@ -32,17 +34,17 @@ export function IndustriesPage() {
               className="py-12 scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
             >
               <div className="lg:col-span-4">
-                <p className="text-xs font-mono text-[#174A8B] tabular-nums mb-2">
+                <p className="text-xs font-mono font-semibold text-[#C9A34E] tabular-nums mb-2">
                   <bdi dir="ltr">{ind.index}</bdi>
                 </p>
-                <h2 className="text-2xl font-semibold text-[#0B1F3A] mb-3">
+                <h2 className="text-2xl font-semibold text-[#071B34] mb-3">
                   <a
                     href={localizeHref(`/industries/${ind.slug}`)}
                     onClick={(e) => {
                       e.preventDefault();
                       navigate(`/industries/${ind.slug}`);
                     }}
-                    className="hover:text-[#174A8B] transition-colors"
+                    className="hover:text-[#102B50] transition-colors"
                   >
                     {ind.name[locale]}
                   </a>
@@ -55,15 +57,15 @@ export function IndustriesPage() {
                       e.preventDefault();
                       navigate(`/industries/${ind.slug}`);
                     }}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1F3A] hover:text-[#174A8B]"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#071B34] hover:text-[#102B50] transition-colors"
                   >
                     <span>{t.industries.viewSector}</span>
-                    <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+                    <ArrowRight className="w-4 h-4 text-[#C9A34E] rtl:rotate-180" aria-hidden="true" />
                   </a>
                   <button
                     type="button"
                     onClick={() => navigate(`/contact?topic=${encodeURIComponent(ind.name.en)}`)}
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#174A8B] hover:text-[#0B1F3A] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#102B50] hover:text-[#071B34] underline underline-offset-4 cursor-pointer"
                   >
                     <span>{t.industries.discussSector}</span>
                   </button>
@@ -78,7 +80,7 @@ export function IndustriesPage() {
                   <ul className="space-y-2.5 text-sm text-slate-700 leading-relaxed">
                     {ind.challenges[locale].map((ch, idx) => (
                       <li key={idx} className="flex items-baseline gap-3">
-                        <span className="text-[#174A8B] shrink-0">—</span>
+                        <span className="text-[#C9A34E] shrink-0">—</span>
                         <span>{ch}</span>
                       </li>
                     ))}
@@ -110,7 +112,7 @@ export function IndustriesPage() {
                             e.preventDefault();
                             navigate(`/services/${div.slug}`);
                           }}
-                          className="text-sm font-medium text-[#0B1F3A] hover:text-[#2563EB] underline underline-offset-4"
+                          className="text-sm font-medium text-[#071B34] hover:text-[#102B50] underline underline-offset-4 decoration-[#C9A34E]/60 hover:decoration-[#C9A34E]"
                         >
                           {div.name[locale]}
                         </a>

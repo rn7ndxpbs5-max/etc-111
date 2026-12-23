@@ -6,23 +6,29 @@ interface LeadershipSectionProps {
   compact?: boolean;
 }
 
-const OWNER_PORTRAIT_SRC = '/assets/aistudio/image_7be2032b.png';
+const OWNER_PORTRAIT_SRC = '/assets/aistudio/image_18718fe6.png';
 
 /**
  * Executive leadership display featuring the official portrait of
- * Owner & General Manager Mohamed Abdel Ghany.
+ * General Manager Mohamed Abdel Ghany.
  */
 export function LeadershipSection({ compact = false }: LeadershipSectionProps) {
   const { locale, t, siteSettings, navigate } = useApp();
   const isAr = locale === 'ar';
-  const { ref: sectionRef, revealed } = useScrollReveal<HTMLElement>({ threshold: 0.14 });
+  const { ref: sectionRef, revealed } = useScrollReveal<HTMLElement>({ threshold: 0.06 });
 
   const ownerName = isAr
     ? siteSettings.ownerNameAr || 'محمد عبد الغني'
     : siteSettings.ownerNameEn || 'Mohamed Abdel Ghany';
+  const rawTitleEn = (siteSettings.ownerTitleEn || '').trim();
+  const rawTitleAr = (siteSettings.ownerTitleAr || '').trim();
   const ownerTitle = isAr
-    ? siteSettings.ownerTitleAr || 'المالك والمدير العام'
-    : siteSettings.ownerTitleEn || 'Owner & General Manager';
+    ? !rawTitleAr || /المالك/.test(rawTitleAr)
+      ? 'المدير العام'
+      : rawTitleAr
+    : !rawTitleEn || /owner/i.test(rawTitleEn)
+      ? 'General Manager'
+      : rawTitleEn;
   const rawEnglishName = (siteSettings.legalName || '').trim();
   const normalizedEnglishName =
     !rawEnglishName || /Egyptian Tax Consultants|Egyptian For Consultations/i.test(rawEnglishName)
@@ -77,7 +83,7 @@ export function LeadershipSection({ compact = false }: LeadershipSectionProps) {
             className={`lg:col-span-7 reveal-up ${revealed ? 'is-revealed' : ''}`}
           >
             <article className="bg-[#071B34] text-white border border-[#C9A34E]/45 shadow-xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 items-stretch">
-              <div className="img-cinematic-frame sm:col-span-5 relative bg-[#102B50] overflow-hidden aspect-square sm:aspect-[1125/1106] lg:aspect-auto lg:min-h-[340px]">
+              <div className="img-cinematic-frame sm:col-span-5 relative bg-[#102B50] overflow-hidden aspect-square sm:aspect-[1009/992] lg:aspect-auto lg:min-h-[340px]">
                 <img
                   src={OWNER_PORTRAIT_SRC}
                   alt={
@@ -85,11 +91,11 @@ export function LeadershipSection({ compact = false }: LeadershipSectionProps) {
                       ? `صورة ${ownerName}، ${ownerTitle} في مكتب المصرية للاستشارات الضريبية (ETC)`
                       : `Portrait of ${ownerName}, ${ownerTitle} at Egyptian Tax for Consultation (ETC)`
                   }
-                  width={1125}
-                  height={1106}
+                  width={1009}
+                  height={992}
                   loading="lazy"
                   decoding="async"
-                  className="w-full h-full object-cover object-[50%_18%]"
+                  className="w-full h-full object-cover object-[50%_20%]"
                 />
                 <span
                   aria-hidden="true"

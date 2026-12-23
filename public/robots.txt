@@ -1,6 +1,11 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /admin/
+Disallow: /en/admin
+Disallow: /en/admin/
+Disallow: /ar/admin
+Disallow: /ar/admin/
 Disallow: /api/
 
 Sitemap: https://etc-et.com/sitemap.xml

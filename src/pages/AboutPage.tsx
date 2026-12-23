@@ -7,6 +7,7 @@ import { SafeImage } from '../components/SafeImage';
 import { SeoHead } from '../components/SeoHead';
 import { LeadershipSection } from '../components/LeadershipSection';
 import { EditableRegion } from '../components/EditableRegion';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 export function AboutPage() {
   const { locale, t, navigate, siteSettings } = useApp();
@@ -32,6 +33,7 @@ export function AboutPage() {
 
       <section className="bg-[#071B34] text-white py-20 lg:py-24 border-b-2 border-[#C9A34E]/60">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
+          <Breadcrumbs items={[{ label: t.nav.home, to: '/' }, { label: t.nav.about }]} />
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C9A34E] mb-2">{establishedBadge}</p>
           <p className="text-xs font-medium text-slate-300/90 mb-3">{displayLegalName}</p>
           <h1 className="heading-balance text-[clamp(2rem,3.8vw,3.3rem)] font-semibold leading-tight max-w-3xl mb-5">
@@ -96,7 +98,7 @@ export function AboutPage() {
 
           <div
             ref={aboutImgRef}
-            className={`img-cinematic-frame reveal-mask-image relative aspect-[1200/896] bg-[#071B34] overflow-hidden border border-slate-200 hover:border-[#C9A34E] shadow-sm hover:shadow-lg transition-all duration-500 ${
+            className={`img-cinematic-frame reveal-mask-image relative aspect-[1200/896] bg-[#071B34] overflow-hidden border border-slate-200 hover:border-[#C9A34E] shadow-sm hover:shadow-lg ${
               aboutImgRevealed ? 'is-revealed' : ''
             }`}
           >

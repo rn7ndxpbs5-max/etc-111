@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronDown, Search } from 'lucide-react';
+import { ArrowRight, ChevronDown, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getDivisionBySlug } from '../data/serviceCatalog';
 import { filterServices } from '../utils/catalogHelpers';
@@ -7,6 +7,7 @@ import { getDivisionIcon } from '../utils/divisionIcons';
 import { SafeImage } from '../components/SafeImage';
 import { ServiceCard } from '../components/ServiceCard';
 import { SeoHead } from '../components/SeoHead';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 interface DivisionPageProps {
   slug: string;
@@ -40,6 +41,14 @@ export function DivisionPage({ slug }: DivisionPageProps) {
   if (!division) {
     return (
       <div className="max-w-3xl mx-auto px-6 py-24 text-center">
+        <SeoHead
+          title={locale === 'ar' ? 'القسم غير موجود' : 'Division Not Found'}
+          description={
+            locale === 'ar'
+              ? 'تعذر العثور على قسم الخدمات المطلوب.'
+              : 'The requested practice division could not be found.'
+          }
+        />
         <h1 className="text-2xl font-semibold text-[#071B34] mb-4">
           {locale === 'ar' ? 'القسم غير موجود' : 'Division Not Found'}
         </h1>
@@ -80,14 +89,13 @@ export function DivisionPage({ slug }: DivisionPageProps) {
           </div>
         )}
         <div className="relative max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-20 lg:py-24">
-          <button
-            type="button"
-            onClick={() => navigate('/services')}
-            className="inline-flex items-center gap-1.5 text-sm text-[#C9A34E] hover:text-white mb-6 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
-            <span>{t.megaMenu.viewAll}</span>
-          </button>
+          <Breadcrumbs
+            items={[
+              { label: t.nav.home, to: '/' },
+              { label: t.nav.services, to: '/services' },
+              { label: division.name[locale] },
+            ]}
+          />
 
           <div className="flex items-center gap-3.5 mb-5">
             <div className="w-12 h-12 bg-[#102B50] border border-[#C9A34E]/60 text-[#C9A34E] flex items-center justify-center shrink-0">
@@ -204,22 +212,51 @@ export function DivisionPage({ slug }: DivisionPageProps) {
             {activeSubObj ? ` · ${activeSubObj.name[locale]}` : ''}
           </p>
           <div className="relative w-full sm:max-w-sm">
-            <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" aria-hidden="true" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.servicesPage.searchPlaceholder}
               aria-label={t.servicesPage.searchPlaceholder}
-              className="w-full ps-10 pe-4 py-2.5 border border-slate-300 text-sm text-[#172033] focus:outline-none focus:border-[#071B34]"
+              className="w-full ps-10 pe-10 py-2.5 border border-slate-300 text-sm text-[#172033] focus:outline-none focus:border-[#071B34]"
             />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label={locale === 'ar' ? 'مسح البحث' : 'Clear search'}
+                className="absolute top-1/2 -translate-y-1/2 end-2.5 p-1 text-slate-400 hover:text-[#071B34] cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
         {list.length === 0 ? (
-          <p className="text-sm text-slate-500 py-12 text-center border border-slate-200 bg-[#F8FAFC]">
-            {t.servicesPage.noMatches}
-          </p>
+          <div className="py-12 px-6 text-center border border-slate-200 bg-[#F8FAFC] space-y-4">
+            <p className="text-base font-semibold text-[#071B34]">{t.servicesPage.noMatches}</p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setActiveSub('all');
+                }}
+                className="px-5 py-2.5 bg-[#071B34] hover:bg-[#102B50] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {locale === 'ar' ? 'إعادة ضبط البحث' : 'Reset search'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/contact?division=${encodeURIComponent(division.id)}`)}
+                className="px-5 py-2.5 bg-[#C9A34E] hover:bg-[#B8923E] text-[#071B34] text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {t.nav.contact}
+              </button>
+            </div>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {list.map((service, idx) => (
@@ -284,8 +321,8 @@ export function DivisionPage({ slug }: DivisionPageProps) {
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed">
               {locale === 'ar'
-                ? 'شاركنا نطاق عملك بسرية تامة وسيرد عليك فريقنا خلال يوم عمل واحد.'
-                : 'Share your scope in confidence and our team will respond within one business day.'}
+                ? 'تواصل مع فريقنا مباشرة عبر البريد الإلكتروني أو الهاتف أو واتساب لمناقشة نطاق عملك بسرية تامة.'
+                : 'Reach our team directly by email, phone, or WhatsApp to discuss your scope in confidence.'}
             </p>
           </div>
           <button

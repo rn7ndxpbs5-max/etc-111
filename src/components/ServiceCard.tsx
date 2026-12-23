@@ -30,7 +30,7 @@ export function ServiceCard({ service }: ServiceCardProps) {
     >
       <span
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#C9A34E] to-[#E7D5A3] scale-x-0 group-hover:scale-x-100 origin-start transition-transform duration-300 ease-out"
+        className="absolute inset-x-0 top-0 z-20 h-[2px] bg-gradient-to-r from-[#C9A34E] to-[#E7D5A3] scale-x-0 group-hover:scale-x-100 origin-left rtl:origin-right transition-transform duration-300 ease-out pointer-events-none"
       />
       <div>
         <div className="service-icon-box w-10 h-10 bg-[#F8FAFC] border border-slate-200 group-hover:border-[#C9A34E]/70 group-hover:bg-[#071B34] text-[#071B34] group-hover:text-[#C9A34E] flex items-center justify-center mb-5 transition-colors duration-300">

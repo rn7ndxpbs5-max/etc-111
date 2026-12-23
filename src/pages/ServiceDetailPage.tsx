@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getDivisionById } from '../data/serviceCatalog';
 import { getRelatedServices } from '../utils/catalogHelpers';
@@ -7,6 +7,7 @@ import { SafeImage } from '../components/SafeImage';
 import { ServiceCard } from '../components/ServiceCard';
 import { DirectContactButtons } from '../components/DirectContactButtons';
 import { SeoHead } from '../components/SeoHead';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 interface ServiceDetailPageProps {
   divisionSlug: string;
@@ -22,6 +23,14 @@ export function ServiceDetailPage({ divisionSlug, serviceSlug }: ServiceDetailPa
   if (!service || !division) {
     return (
       <div className="max-w-3xl mx-auto px-6 py-24 text-center">
+        <SeoHead
+          title={locale === 'ar' ? 'الخدمة غير موجودة' : 'Service Not Found'}
+          description={
+            locale === 'ar'
+              ? 'تعذر العثور على الخدمة المطلوبة.'
+              : 'The requested service could not be found.'
+          }
+        />
         <h1 className="text-2xl font-semibold text-[#071B34] mb-4">
           {locale === 'ar' ? 'الخدمة غير موجودة' : 'Service Not Found'}
         </h1>
@@ -73,14 +82,14 @@ export function ServiceDetailPage({ divisionSlug, serviceSlug }: ServiceDetailPa
           </div>
         )}
         <div className="relative max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-20 lg:py-24">
-          <button
-            type="button"
-            onClick={() => navigate(`/services/${division.slug}`)}
-            className="inline-flex items-center gap-1.5 text-sm text-[#C9A34E] hover:text-white mb-6 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
-            <span>{division.name[locale]}</span>
-          </button>
+          <Breadcrumbs
+            items={[
+              { label: t.nav.home, to: '/' },
+              { label: t.nav.services, to: '/services' },
+              { label: division.name[locale], to: `/services/${division.slug}` },
+              { label: title },
+            ]}
+          />
 
           <div className="w-11 h-11 bg-[#102B50] border border-[#C9A34E]/60 text-[#C9A34E] flex items-center justify-center mb-5">
             <DivIcon className="w-5 h-5" strokeWidth={1.7} aria-hidden="true" />
@@ -195,8 +204,8 @@ export function ServiceDetailPage({ divisionSlug, serviceSlug }: ServiceDetailPa
               <h3 className="text-xl font-semibold leading-snug">{t.nav.contact}</h3>
               <p className="text-sm text-slate-300 leading-relaxed">
                 {locale === 'ar'
-                  ? 'ستُحدد هذه الخدمة تلقائيًا في نموذج التواصل مع إمكانية إرفاق مستنداتك بسرية تامة. نرد خلال يوم عمل واحد.'
-                  : 'This service will be pre-selected in our contact form with optional confidential file uploads. We respond within one business day.'}
+                  ? 'تواصل مع مستشارينا مباشرة عبر البريد الإلكتروني أو الهاتف أو واتساب لمناقشة هذه الخدمة ونطاق العمل المطلوب بسرية تامة.'
+                  : 'Connect directly with our advisors by email, phone, or WhatsApp to discuss this service and your engagement scope in confidence.'}
               </p>
               <button
                 type="button"

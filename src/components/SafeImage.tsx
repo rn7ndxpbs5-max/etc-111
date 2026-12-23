@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2 } from 'lucide-react';
 
 interface SafeImageProps {
@@ -17,6 +17,11 @@ export function SafeImage({
   fallbackTitle,
 }: SafeImageProps) {
   const [failed, setFailed] = useState(false);
+
+  // Reset error state whenever src changes so carousel/dynamic image updates always render
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (

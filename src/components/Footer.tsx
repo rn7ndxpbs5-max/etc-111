@@ -11,7 +11,7 @@ import { getOfficeAddress, toGoogleMapsSearchHref } from '../utils/address';
 import { EditableRegion } from './EditableRegion';
 
 export function Footer() {
-  const { locale, t, localizeHref, navigate, setLocale, siteSettings, publishedArticles } = useApp();
+  const { locale, t, localizeHref, navigate, setLocale, siteSettings } = useApp();
   const year = new Date().getFullYear();
   const officeAddress = getOfficeAddress(locale, siteSettings);
   const mapsSearchHref = toGoogleMapsSearchHref(officeAddress);
@@ -23,7 +23,6 @@ export function Footer() {
     siteSettings.facebookUrl && isSafeHttpUrl(siteSettings.facebookUrl)
       ? siteSettings.facebookUrl
       : OFFICIAL_FACEBOOK_URL;
-  const showInsights = publishedArticles.length >= 3;
   const rawEnglishName = (siteSettings.legalName || '').trim();
   const normalizedEnglishName =
     !rawEnglishName || /Egyptian Tax Consultants|Egyptian For Consultations/i.test(rawEnglishName)
@@ -142,16 +141,39 @@ export function Footer() {
                   {t.nav.industries}
                 </a>
               </li>
-              {showInsights && (
-                <li>
-                  <a href={localizeHref('/insights')} onClick={(e) => { e.preventDefault(); navigate('/insights'); }} className="hover:text-white">
-                    {t.nav.insights}
-                  </a>
-                </li>
-              )}
               <li>
-                <a href={localizeHref('/careers')} onClick={(e) => { e.preventDefault(); navigate('/careers'); }} className="hover:text-white">
-                  {t.nav.careers}
+                <a href={localizeHref('/why-etc')} onClick={(e) => { e.preventDefault(); navigate('/why-etc'); }} className="hover:text-white">
+                  {t.nav.whyEtc}
+                </a>
+              </li>
+              <li>
+                <a href={localizeHref('/our-partners')} onClick={(e) => { e.preventDefault(); navigate('/our-partners'); }} className="hover:text-white">
+                  {t.nav.partners}
+                </a>
+              </li>
+              <li>
+                <a href={localizeHref('/resources')} onClick={(e) => { e.preventDefault(); navigate('/resources'); }} className="hover:text-white">
+                  {t.nav.resources}
+                </a>
+              </li>
+              <li>
+                <a href={localizeHref('/resources/tax-knowledge')} onClick={(e) => { e.preventDefault(); navigate('/resources/tax-knowledge'); }} className="hover:text-white text-xs text-slate-400">
+                  {locale === 'ar' ? 'المركز المعرفي الضريبي' : 'Tax Knowledge'}
+                </a>
+              </li>
+              <li>
+                <a href={localizeHref('/resources/tax-guides')} onClick={(e) => { e.preventDefault(); navigate('/resources/tax-guides'); }} className="hover:text-white text-xs text-slate-400">
+                  {locale === 'ar' ? 'الأدلة الضريبية' : 'Tax Guides'}
+                </a>
+              </li>
+              <li>
+                <a href={localizeHref('/resources/business-compliance')} onClick={(e) => { e.preventDefault(); navigate('/resources/business-compliance'); }} className="hover:text-white text-xs text-slate-400">
+                  {locale === 'ar' ? 'الامتثال الضريبي' : 'Business Compliance'}
+                </a>
+              </li>
+              <li>
+                <a href={localizeHref('/resources/faqs')} onClick={(e) => { e.preventDefault(); navigate('/resources/faqs'); }} className="hover:text-white text-xs text-slate-400">
+                  {locale === 'ar' ? 'الأسئلة الشائعة' : 'FAQs'}
                 </a>
               </li>
               <li>

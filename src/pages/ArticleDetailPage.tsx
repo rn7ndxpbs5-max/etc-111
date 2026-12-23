@@ -21,6 +21,8 @@ import { formatLocalizedDate } from '../utils/catalogHelpers';
 import { isSafeHttpUrl } from '../utils/validation';
 import { SafeImage } from '../components/SafeImage';
 import { SeoHead } from '../components/SeoHead';
+import { Breadcrumbs } from '../components/Breadcrumbs';
+import { getDivisionById } from '../data/serviceCatalog';
 
 export function ArticleDetailPage({ slug }: { slug: string }) {
   const { locale, t, navigate, localizeHref, publishedArticles, services } = useApp();
@@ -78,8 +80,8 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
           </p>
           <button
             type="button"
-            onClick={() => navigate('/insights')}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0B1F3A] text-white text-xs font-semibold cursor-pointer"
+            onClick={() => navigate('/resources/tax-knowledge')}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#071B34] hover:bg-[#102B50] text-white text-xs font-semibold cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             <span>{isAr ? 'العودة إلى مركز المعرفة الضريبية' : 'Back to Tax Knowledge Center'}</span>
@@ -111,34 +113,33 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
     publisher: {
       '@type': 'Organization',
       name: 'Egyptian Tax for Consultation (ETC)',
-      url: 'https://www.etc-et.com',
+      url: 'https://etc-et.com',
     },
     ...(article.publishedAt ? { datePublished: article.publishedAt } : {}),
     dateModified: article.updatedAt,
-    mainEntityOfPage: `https://www.etc-et.com/${locale}/insights/${article.slug}`,
+    mainEntityOfPage: `https://etc-et.com/${locale}/insights/${article.slug}`,
   };
 
   return (
     <div className="bg-white text-[#172033]">
       <SeoHead title={title} description={excerpt} ogType="article" jsonLd={jsonLd} />
 
-      <section className="bg-[#0B1F3A] text-white py-14 lg:py-20 border-b border-[#5B21B6]/30">
+      <section className="bg-[#071B34] text-white py-14 lg:py-20 border-b-2 border-[#C9A34E]/60">
         <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10">
-          <button
-            type="button"
-            onClick={() => navigate('/insights')}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#93C5FD] hover:text-white mb-6 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
-            <span>{isAr ? 'مركز المعرفة الضريبية' : 'Tax Knowledge Center'}</span>
-          </button>
+          <Breadcrumbs
+            items={[
+              { label: t.nav.home, to: '/' },
+              { label: isAr ? 'مركز المعرفة الضريبية' : 'Tax Knowledge Center', to: '/insights' },
+              { label: title },
+            ]}
+          />
 
           <div className="flex flex-wrap items-center gap-2 mb-4">
             <span
               className={`text-[11px] font-semibold px-2.5 py-1 border ${
                 article.contentType === 'official_update'
-                  ? 'bg-blue-500/20 text-[#BFDBFE] border-blue-400/40'
-                  : 'bg-[#5B21B6]/40 text-[#E9D5FF] border-[#D8B4FE]/40'
+                  ? 'bg-white/10 text-white border-white/25'
+                  : 'bg-[#C9A34E]/20 text-[#E7D5A3] border-[#C9A34E]/50'
               }`}
             >
               {getContentTypeLabel(article.contentType, locale)}
@@ -159,18 +160,18 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 border-t border-white/15 pt-5">
             {article.publishedAt && (
               <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <Calendar className="w-3.5 h-3.5 text-[#93C5FD]" />
+                <Calendar className="w-3.5 h-3.5 text-[#C9A34E]" aria-hidden="true" />
                 {isAr ? 'تاريخ النشر:' : 'Published:'} {formatLocalizedDate(article.publishedAt, locale)}
               </span>
             )}
             {article.effectiveDate && (
               <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <Scale className="w-3.5 h-3.5 text-[#D8B4FE]" />
+                <Scale className="w-3.5 h-3.5 text-[#C9A34E]" aria-hidden="true" />
                 {isAr ? 'تاريخ السريان:' : 'Effective:'} <bdi dir="ltr">{article.effectiveDate}</bdi>
               </span>
             )}
             <span className="inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-[#93C5FD]" />
+              <Clock className="w-3.5 h-3.5 text-[#C9A34E]" aria-hidden="true" />
               <bdi dir="ltr">{readMin}</bdi> {isAr ? 'دقائق قراءة' : 'min read'}
             </span>
           </div>
@@ -197,7 +198,7 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
             </div>
           )}
           <div className="space-y-4">
-            <h2 className="text-xl font-semibold text-[#0B1F3A] border-b border-slate-200 pb-2">
+            <h2 className="text-xl font-semibold text-[#071B34] border-b border-slate-200 pb-2">
               {isAr ? 'الشرح التفصيلي' : 'Detailed Analysis'}
             </h2>
             <div className="text-[15.5px] text-slate-700 leading-[1.85] whitespace-pre-line">
@@ -207,7 +208,7 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
 
           {implications && (
             <div className="bg-[#F8FAFC] border border-slate-200 p-6 sm:p-8 space-y-3">
-              <h2 className="text-lg font-semibold text-[#0B1F3A]">
+              <h2 className="text-lg font-semibold text-[#071B34]">
                 {isAr ? 'الآثار العملية على الشركات والأعمال' : 'Practical Business Implications'}
               </h2>
               <p className="text-[15px] text-slate-700 leading-[1.8] whitespace-pre-line">
@@ -217,8 +218,8 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
           )}
 
           {complianceNotes && (
-            <div className="border-s-4 border-[#174A8B] bg-blue-50/40 p-6 space-y-3">
-              <h2 className="text-lg font-semibold text-[#0B1F3A]">
+            <div className="border-s-4 border-[#C9A34E] bg-[#F8FAFC] p-6 space-y-3">
+              <h2 className="text-lg font-semibold text-[#071B34]">
                 {isAr ? 'اعتبارات الامتثال الرئيسية' : 'Key Compliance Considerations'}
               </h2>
               <p className="text-[15px] text-slate-700 leading-[1.8] whitespace-pre-line">
@@ -228,7 +229,7 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
           )}
 
           <div className="border border-slate-300 bg-slate-50 p-5 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-[#5B21B6] shrink-0 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-[#C9A34E] shrink-0 mt-0.5" aria-hidden="true" />
             <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed">
               {ARTICLE_DISCLAIMER[locale]}
             </p>
@@ -295,7 +296,7 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
             )}
           </div>
 
-          <div className="bg-[#0B1F3A] text-white p-6 space-y-4">
+          <div className="bg-[#071B34] border border-[#C9A34E]/40 text-white p-6 space-y-4">
             <h3 className="text-base font-semibold">
               {isAr ? 'هل تحتاج إلى استشارة متخصصة؟' : 'Need Tailored Tax Guidance?'}
             </h3>
@@ -317,25 +318,29 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
 
           {relatedServices.length > 0 && (
             <div className="border border-slate-200 p-5 space-y-2.5">
-              <h3 className="text-xs font-semibold text-[#0B1F3A]">
+              <h3 className="text-xs font-semibold text-[#071B34]">
                 {isAr ? 'خدمات ETC المرتبطة' : 'Related ETC Services'}
               </h3>
               <ul className="space-y-2">
-                {relatedServices.map((srv) => (
-                  <li key={srv.id}>
-                    <a
-                      href={localizeHref(`/services/${srv.divisionId}/${srv.slug}`)}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigate(`/services/${srv.divisionId}/${srv.slug}`);
-                      }}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#174A8B] hover:text-[#0B1F3A]"
-                    >
-                      <ArrowRight className="w-3 h-3 rtl:rotate-180 shrink-0" />
-                      <span>{isAr ? srv.titleAr : srv.titleEn}</span>
-                    </a>
-                  </li>
-                ))}
+                {relatedServices.map((srv) => {
+                  const div = getDivisionById(srv.divisionId);
+                  const srvPath = `/services/${div?.slug || srv.divisionId}/${srv.slug}`;
+                  return (
+                    <li key={srv.id}>
+                      <a
+                        href={localizeHref(srvPath)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigate(srvPath);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#102B50] hover:text-[#071B34]"
+                      >
+                        <ArrowRight className="w-3 h-3 text-[#C9A34E] rtl:rotate-180 shrink-0" aria-hidden="true" />
+                        <span>{isAr ? srv.titleAr : srv.titleEn}</span>
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -375,10 +380,10 @@ export function ArticleDetailPage({ slug }: { slug: string }) {
                         </div>
                       )}
                       <div className="p-5">
-                        <p className="text-[11px] text-[#5B21B6] font-semibold mb-2 transition-colors duration-300 group-hover:text-[#C9A34E]">
+                        <p className="text-[11px] text-[#C9A34E] font-semibold mb-2">
                           {isAr ? getCategoryMeta(rel.category).shortAr : getCategoryMeta(rel.category).shortEn}
                         </p>
-                        <h3 className="text-sm font-semibold text-[#0B1F3A] leading-snug mb-2">
+                        <h3 className="text-sm font-semibold text-[#071B34] leading-snug mb-2">
                           {isAr ? rel.titleAr : rel.titleEn}
                         </h3>
                         <p className="text-xs text-slate-600 line-clamp-2">

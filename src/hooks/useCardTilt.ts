@@ -1,21 +1,32 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 
-const MAX_TILT_DEG = 5;
+const MAX_TILT_DEG = 6;
 
 function canUseTilt(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  if (!window.matchMedia('(min-width: 1024px)').matches) return false;
   return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 }
 
 /**
  * Lightweight desktop-only 3D tilt & gold sheen handler.
  * Updates CSS custom properties directly inside requestAnimationFrame (zero re-renders).
- * Automatically disabled on touch devices, small screens, and reduced-motion mode.
+ * Automatically disabled on touch devices, small screens, and reduced-motion mode,
+ * and cleanly cancels any pending animation frame on unmount.
  */
 export function useCardTilt<T extends HTMLElement = HTMLElement>() {
   const rafRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
+    };
+  }, []);
 
   const onMouseMove = useCallback((event: MouseEvent<T>) => {
     if (!canUseTilt()) return;
@@ -30,6 +41,7 @@ export function useCardTilt<T extends HTMLElement = HTMLElement>() {
 
     if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
     rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = 0;
       target.style.setProperty('--tilt-x', `${tiltX.toFixed(2)}deg`);
       target.style.setProperty('--tilt-y', `${tiltY.toFixed(2)}deg`);
       target.style.setProperty('--glow-x', `${(px * 100).toFixed(1)}%`);

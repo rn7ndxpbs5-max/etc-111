@@ -22,7 +22,7 @@ export function ContactCardsSection({
 }: ContactCardsSectionProps) {
   const { locale, t, siteSettings } = useApp();
   const isAr = locale === 'ar';
-  const { ref: sectionRef, revealed } = useScrollReveal<HTMLElement>({ threshold: 0.12 });
+  const { ref: sectionRef, revealed } = useScrollReveal<HTMLElement>({ threshold: 0.06 });
 
   const primaryPhone = siteSettings.primaryPhone || siteSettings.phone || '01004549800';
   const secondaryPhone = siteSettings.secondaryPhone || '01027766844';
@@ -73,10 +73,11 @@ export function ContactCardsSection({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {/* CARD 1: Email */}
-          <article
-            style={{ '--reveal-delay': '60ms' } as React.CSSProperties}
-            className={`reveal-up ${revealed ? 'is-revealed' : ''} bg-[#102B50]/70 border border-white/12 hover:border-[#C9A34E]/75 transition-all duration-300 hover:-translate-y-1 p-6 flex flex-col justify-between min-w-0`}
+          <div
+            style={{ '--reveal-delay': '40ms' } as React.CSSProperties}
+            className={`reveal-up ${revealed ? 'is-revealed' : ''} min-w-0`}
           >
+            <article className="contact-channel-card h-full bg-[#102B50]/70 border border-white/12 p-6 flex flex-col justify-between min-w-0">
             <div className="min-w-0">
               <div className="w-11 h-11 bg-[#071B34] border border-[#C9A34E]/50 text-[#C9A34E] flex items-center justify-center mb-5">
                 <Mail className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
@@ -104,13 +105,15 @@ export function ContactCardsSection({
                 <bdi dir="ltr" className="truncate">{secondaryEmail}</bdi>
               </a>
             </div>
-          </article>
+            </article>
+          </div>
 
           {/* CARD 2: WhatsApp */}
-          <article
-            style={{ '--reveal-delay': '140ms' } as React.CSSProperties}
-            className={`reveal-up ${revealed ? 'is-revealed' : ''} bg-[#102B50]/70 border border-white/12 hover:border-[#C9A34E]/75 transition-all duration-300 hover:-translate-y-1 p-6 flex flex-col justify-between min-w-0`}
+          <div
+            style={{ '--reveal-delay': '110ms' } as React.CSSProperties}
+            className={`reveal-up ${revealed ? 'is-revealed' : ''} min-w-0`}
           >
+            <article className="contact-channel-card h-full bg-[#102B50]/70 border border-white/12 p-6 flex flex-col justify-between min-w-0">
             <div className="min-w-0">
               <div className="w-11 h-11 bg-[#071B34] border border-[#C9A34E]/50 text-[#C9A34E] flex items-center justify-center mb-5">
                 <MessageCircle className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
@@ -141,13 +144,15 @@ export function ContactCardsSection({
                 </a>
               ))}
             </div>
-          </article>
+            </article>
+          </div>
 
           {/* CARD 3: Facebook */}
-          <article
-            style={{ '--reveal-delay': '220ms' } as React.CSSProperties}
-            className={`reveal-up ${revealed ? 'is-revealed' : ''} bg-[#102B50]/70 border border-white/12 hover:border-[#C9A34E]/75 transition-all duration-300 hover:-translate-y-1 p-6 flex flex-col justify-between min-w-0`}
+          <div
+            style={{ '--reveal-delay': '180ms' } as React.CSSProperties}
+            className={`reveal-up ${revealed ? 'is-revealed' : ''} min-w-0`}
           >
+            <article className="contact-channel-card h-full bg-[#102B50]/70 border border-white/12 p-6 flex flex-col justify-between min-w-0">
             <div className="min-w-0">
               <div className="w-11 h-11 bg-[#071B34] border border-[#C9A34E]/50 text-[#C9A34E] flex items-center justify-center mb-5">
                 <FacebookIcon className="w-5 h-5" />
@@ -168,13 +173,15 @@ export function ContactCardsSection({
               <span>{t.contact.facebook}</span>
               <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </a>
-          </article>
+            </article>
+          </div>
 
           {/* CARD 4: Phone */}
-          <article
-            style={{ '--reveal-delay': '300ms' } as React.CSSProperties}
-            className={`reveal-up ${revealed ? 'is-revealed' : ''} bg-[#102B50]/70 border border-white/12 hover:border-[#C9A34E]/75 transition-all duration-300 hover:-translate-y-1 p-6 flex flex-col justify-between min-w-0`}
+          <div
+            style={{ '--reveal-delay': '250ms' } as React.CSSProperties}
+            className={`reveal-up ${revealed ? 'is-revealed' : ''} min-w-0`}
           >
+            <article className="contact-channel-card h-full bg-[#102B50]/70 border border-white/12 p-6 flex flex-col justify-between min-w-0">
             <div className="min-w-0">
               <div className="w-11 h-11 bg-[#071B34] border border-[#C9A34E]/50 text-[#C9A34E] flex items-center justify-center mb-5">
                 <Phone className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
@@ -203,7 +210,8 @@ export function ContactCardsSection({
                 </a>
               ))}
             </div>
-          </article>
+            </article>
+          </div>
         </div>
 
         {/* Official Office Address Bar */}
