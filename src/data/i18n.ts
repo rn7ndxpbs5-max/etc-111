@@ -12,7 +12,6 @@ export const UI_COPY = {
       insights: 'Insights',
       careers: 'Careers',
       whyEtc: 'Why ETC',
-      partners: 'Our Partners',
       resources: 'Resources',
       contact: 'Contact Us',
       rfp: 'Contact Us',
@@ -91,29 +90,6 @@ export const UI_COPY = {
         "Practical support across establishment files, Forms 1, 2, 6, and 7, monthly contributions, contracting project files, rate reduction and exemption dossiers, final payment certificates, and inspection readiness under Egyptian law.",
       socialSpotlightCta: 'Explore Social Insurance',
       socialSpotlightSecondaryCta: "Contractors' Insurance",
-    },
-    partners: {
-      kicker: 'Trusted Relationships',
-      title: 'OUR SUCCESS PARTNERS',
-      subtitle: 'Trusted professional relationships built through expertise and commitment.',
-      pageIntro:
-        'Egyptian Tax for Consultation (ETC) values the professional relationships documented in our company profile across Egyptian and regional businesses. The authentic brand marks displayed below represent organizations listed in ETC’s profile sheet.',
-      countLabel: 'Verified Profile Partners',
-      viewAllCta: 'View All Partners',
-      carouselAria: 'Featured success partners logo showcase',
-      filterLabel: 'Filter by sector stated on official logo',
-      filterAll: 'All Partners',
-      sectorNote:
-        'Sector filters are assigned strictly where the business activity appears directly on the organization’s official logo. No unverified sector classifications or partnership descriptions are published.',
-      disclaimer:
-        'Displayed logos are reproduced directly from ETC’s company profile for identification only and do not imply endorsements or guaranteed results.',
-      seoTitle: 'OUR SUCCESS PARTNERS — Egyptian Tax for Consultation (ETC)',
-      seoDescription:
-        'Explore the authentic organizations featured in the Egyptian Tax for Consultation (ETC) company profile across Egypt.',
-      ctaTitle: 'Looking for structured tax, accounting, or advisory support?',
-      ctaBody:
-        'Contact our team directly to discuss your organization’s compliance, reporting, or advisory scope in confidence.',
-      ctaButton: 'Contact Us',
     },
     servicesPage: {
       hubTitle: 'Our Services',
@@ -367,7 +343,6 @@ export const UI_COPY = {
       insights: 'المقالات',
       careers: 'الوظائف',
       whyEtc: 'لماذا ETC؟',
-      partners: 'شركاء نجاحنا',
       resources: 'الموارد',
       contact: 'تواصل معنا',
       rfp: 'تواصل معنا',
@@ -446,29 +421,6 @@ export const UI_COPY = {
         'دعم عملي لملفات المنشآت واستمارات التأمينات (1، 2، 6، 7) والاشتراكات الشهرية وملفات عمليات المقاولات وطلبات التخفيض والإعفاء والمستخلص الختامي وجاهزية الفحص وفق القانون المصري الساري.',
       socialSpotlightCta: 'استكشف التأمينات الاجتماعية',
       socialSpotlightSecondaryCta: 'تأمينات المقاولات',
-    },
-    partners: {
-      kicker: 'علاقات مهنية راسخة',
-      title: 'شركاء نجاحنا',
-      subtitle: 'علاقات مهنية تقوم على الخبرة والالتزام.',
-      pageIntro:
-        'تعتز المصرية للاستشارات الضريبية (ETC) بالعلاقات المهنية الموثقة في ملف الشركة عبر مجموعة من المؤسسات المصرية والإقليمية. تعكس الشعارات الأصلية المعروضة أدناه الجهات المدرجة في ملف الشركة الرسمي.',
-      countLabel: 'شركاء موثقون في ملف الشركة',
-      viewAllCta: 'عرض جميع الشركاء',
-      carouselAria: 'شريط شعارات شركاء نجاحنا',
-      filterLabel: 'تصفية حسب النشاط المذكور في الشعار الرسمي',
-      filterAll: 'جميع الشركاء',
-      sectorNote:
-        'تم تحديد التصنيفات القطاعية فقط عند وجود نص النشاط مباشرة داخل الشعار الرسمي للجهة، دون إضافة تصنيفات أو أوصاف غير موثقة.',
-      disclaimer:
-        'تم عرض الشعارات الأصلية من ملف شركة ETC بغرض التعريف فقط ولا تمثل أي إقرار بالنتائج أو تزكية رسمية مضمونة.',
-      seoTitle: 'شركاء نجاحنا — المصرية للاستشارات الضريبية (ETC)',
-      seoDescription:
-        'استعرض قائمة الجهات الموثقة في ملف شركة المصرية للاستشارات الضريبية (ETC) بشعاراتها الأصلية.',
-      ctaTitle: 'هل تبحث عن دعم ضريبي أو محاسبي أو استشاري منظم؟',
-      ctaBody:
-        'تواصل مباشرة مع فريقنا لمناقشة نطاق عملك واحتياجات مؤسستك بسرية ومهنية.',
-      ctaButton: 'تواصل معنا',
     },
     servicesPage: {
       hubTitle: 'خدماتنا',

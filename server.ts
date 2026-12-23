@@ -2428,16 +2428,6 @@ async function startServer() {
               'تعرّف على منهجية المصرية للاستشارات الضريبية (ETC) في تقديم الخدمات الضريبية والمحاسبية والاستشارية التي تجمع بين الخبرة الفنية والتحليل الدقيق.',
             ],
           },
-          '/our-partners': {
-            en: [
-              'OUR SUCCESS PARTNERS — Egyptian Tax for Consultation (ETC)',
-              'Explore the authentic organizations featured in the Egyptian Tax for Consultation (ETC) company profile across Egypt.',
-            ],
-            ar: [
-              'شركاء نجاحنا — المصرية للاستشارات الضريبية (ETC)',
-              'استعرض قائمة الجهات الموثقة في ملف شركة المصرية للاستشارات الضريبية (ETC) بشعاراتها الأصلية.',
-            ],
-          },
           '/services': {
             en: [
               'Services — Egyptian Tax for Consultation (ETC)',

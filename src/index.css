@@ -670,72 +670,6 @@ html[dir="rtl"] .showcase-progress-fill-5s {
 }
 
 /* ==================================================
-   SUCCESS PARTNERS SHOWCASE & LOGO CARDS (GPU only)
-   ================================================== */
-@keyframes etc-partners-marquee-ltr {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-@keyframes etc-partners-marquee-rtl {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(50%, 0, 0);
-  }
-}
-
-.partners-marquee-track {
-  animation: etc-partners-marquee-ltr 46s linear infinite;
-  will-change: transform;
-}
-
-html[dir="rtl"] .partners-marquee-track {
-  animation-name: etc-partners-marquee-rtl;
-}
-
-.partners-marquee-shell:hover .partners-marquee-track,
-.partners-marquee-shell:focus-within .partners-marquee-track {
-  animation-play-state: paused;
-}
-
-.partner-logo-card {
-  transition:
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 320ms ease-out,
-    box-shadow 340ms ease-out;
-}
-
-.partner-card-gold-bar {
-  transform: scaleX(0);
-  transform-origin: center;
-  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .partner-logo-card:hover {
-    transform: translate3d(0, -4px, 0);
-    border-color: rgba(201, 163, 78, 0.72);
-    box-shadow:
-      0 14px 28px -18px rgba(7, 27, 52, 0.28),
-      0 0 0 1px rgba(201, 163, 78, 0.22);
-  }
-
-  .partner-logo-card:hover .partner-card-gold-bar {
-    transform: scaleX(1);
-  }
-}
-
-.partner-logo-card:focus-visible .partner-card-gold-bar {
-  transform: scaleX(1);
-}
-
-/* ==================================================
    REDUCED MOTION — ALWAYS VISIBLE, ZERO MOVEMENT
    ================================================== */
 @media (prefers-reduced-motion: reduce) {
@@ -747,21 +681,8 @@ html[dir="rtl"] .partners-marquee-track {
   }
   .hero-light-sweep,
   .showcase-gold-sweep,
-  .btn-contact-gold::after,
-  .partners-marquee-clone,
-  .partners-edge-fade {
+  .btn-contact-gold::after {
     display: none !important;
-  }
-  .partners-marquee-track {
-    animation: none !important;
-    transform: none !important;
-    width: 100% !important;
-  }
-  .partners-marquee-group {
-    flex-wrap: wrap !important;
-    justify-content: center !important;
-    width: 100% !important;
-    padding-inline: 1rem !important;
   }
   .animate-fade-up,
   .hero-headline-reveal,
@@ -800,8 +721,7 @@ html[dir="rtl"] .partners-marquee-track {
   .contact-channel-card:hover,
   .btn-contact-gold:hover,
   .btn-contact-navy:hover,
-  .carousel-nav-circle:hover,
-  .partner-logo-card:hover {
+  .carousel-nav-circle:hover {
     transform: none !important;
     box-shadow: none !important;
   }

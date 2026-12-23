@@ -21,7 +21,6 @@ import { BusinessCompliancePage } from './pages/BusinessCompliancePage';
 import { FaqsPage } from './pages/FaqsPage';
 import { BusinessResourcesPage } from './pages/BusinessResourcesPage';
 import { WhyEtcPage } from './pages/WhyEtcPage';
-import { PartnersPage } from './pages/PartnersPage';
 import { ContactPage } from './pages/ContactPage';
 import { LegalPage } from './pages/LegalPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -65,8 +64,6 @@ function AppRouter() {
     return <ArticleDetailPage slug={parts[1]} />;
   }
   if (clean === '/why-etc') return <WhyEtcPage />;
-  if (clean === '/our-partners') return <PartnersPage />;
-  if (clean === '/partners') return <RouteRedirect to="/our-partners" />;
   if (clean === '/careers') return <RouteRedirect to="/why-etc" />;
   // Route legacy /rfp links seamlessly to the unified Contact Us experience
   if (clean === '/rfp' || clean === '/contact') return <ContactPage />;
@@ -83,7 +80,6 @@ function RouteRedirect({ to }: { to: string }) {
     navigate(to, { replace: true });
   }, [navigate, to]);
   if (to === '/resources/tax-knowledge') return <TaxKnowledgePage />;
-  if (to === '/our-partners') return <PartnersPage />;
   return <WhyEtcPage />;
 }
 

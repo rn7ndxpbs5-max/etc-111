@@ -147,11 +147,6 @@ export function Footer() {
                 </a>
               </li>
               <li>
-                <a href={localizeHref('/our-partners')} onClick={(e) => { e.preventDefault(); navigate('/our-partners'); }} className="hover:text-white">
-                  {t.nav.partners}
-                </a>
-              </li>
-              <li>
                 <a href={localizeHref('/resources')} onClick={(e) => { e.preventDefault(); navigate('/resources'); }} className="hover:text-white">
                   {t.nav.resources}
                 </a>

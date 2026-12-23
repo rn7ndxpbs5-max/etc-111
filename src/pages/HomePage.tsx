@@ -12,7 +12,6 @@ import { SafeImage } from '../components/SafeImage';
 import { SeoHead } from '../components/SeoHead';
 import { ServicesShowcase } from '../components/ServicesShowcase';
 import { LeadershipSection } from '../components/LeadershipSection';
-import { SuccessPartnersSection } from '../components/SuccessPartnersSection';
 import { ContactCardsSection } from '../components/ContactCardsSection';
 import { EditableRegion } from '../components/EditableRegion';
 import { resolveSiteContentImage } from '../utils/cmsHelpers';
@@ -730,10 +729,7 @@ export function HomePage() {
       {/* 6. Leadership (Real portrait of Mohamed Abdel Ghany) */}
       <LeadershipSection compact />
 
-      {/* 7. Our Success Partners (Authentic logos from ETC company profile) */}
-      <SuccessPartnersSection />
-
-      {/* 8. Contact Us */}
+      {/* 7. Contact Us */}
       <ContactCardsSection />
     </div>
   );
